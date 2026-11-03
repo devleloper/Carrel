@@ -32,6 +32,7 @@ reads from the URL its store resolves. Both run their tests on the Mac host with
 | `Carrel/Features/Shared` | `UserFacingError`, the error alert, presentation bindings, the share sheet, `PaperChooser` |
 | `Carrel/Services` | `InkCodec`, `InkRenderer`, `PaperRenderer`, `PDFExporter`, `BackgroundTask` |
 | `Carrel/DesignSystem` | Reading Room `Palette` and `Theme`, `InkPalette`, `CoverAppearance`, paper previews, swatches, names, and the appearance and edge each tone gives a page |
+| `Carrel/Resources/Brand` | `AppIcon.icon` (Icon Composer); brand art outside MIT, see [LICENSE-ASSETS.md](LICENSE-ASSETS.md) |
 
 ## Design rules
 

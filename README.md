@@ -33,3 +33,7 @@ Open `Carrel.xcodeproj` in Xcode 27 and run the `Carrel` scheme. There are no th
 ## License
 
 The source code is available under the [MIT License](LICENSE).
+
+The brand art in `Carrel/Resources/Brand/`, including the app icon, is not: all rights are reserved, as set out
+in [LICENSE-ASSETS.md](LICENSE-ASSETS.md). The name, logo and icon are trademarks; [TRADEMARKS.md](TRADEMARKS.md)
+explains what a fork must change before it is published.

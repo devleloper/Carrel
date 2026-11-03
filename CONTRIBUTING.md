@@ -73,6 +73,13 @@ Apple frameworks. The app target uses `MainActor` default isolation; the package
 - VoiceOver labels exist for new controls; Dynamic Type and Reduce Motion are respected.
 - Editor changes are checked on a real iPad with Apple Pencil.
 
+## Licensing of contributions
+
+- Code, documentation and other contributions are accepted under the [MIT License](LICENSE), the same license
+  as the rest of the source. No separate agreement is needed.
+- Brand art in `Carrel/Resources/Brand/` is not under MIT (see [LICENSE-ASSETS.md](LICENSE-ASSETS.md) and
+  [TRADEMARKS.md](TRADEMARKS.md)). Changes there are accepted only from the owner; open an issue to suggest one.
+
 ## Reporting a security issue
 
 See [SECURITY.md](SECURITY.md).
