@@ -38,6 +38,7 @@ All notable changes to this project are documented here. The format follows
 - With Only Draw with Apple Pencil on, a double tap with a finger switches between the full width and 200%.
 - View menu Zoom In (⌘+), Zoom Out (⌘−) and Fit Width (⌘0) in the editor; Fit Width returns to the full width
   after a pinch.
+- App icon: a closed notebook in green cloth with a brass ribbon bookmark, in Default, Dark, Clear and Tinted.
 
 ### Fixed
 

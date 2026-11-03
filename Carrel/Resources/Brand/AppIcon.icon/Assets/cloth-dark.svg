@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="cloth" x1="0" y1="142" x2="0" y2="738" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#33634C"/>
+      <stop offset="1" stop-color="#29513E"/>
+    </linearGradient>
+  </defs>
+  <rect x="282" y="142" width="460" height="596" rx="48" fill="url(#cloth)"/>
+</svg>
