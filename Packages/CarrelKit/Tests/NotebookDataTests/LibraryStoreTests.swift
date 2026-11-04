@@ -38,6 +38,23 @@ struct LibraryStoreTests {
         #expect(notebooks.map(\.id) == [first.id, second.id])
     }
 
+    @Test func aNewNotebookTurnsPagesUnlessAskedToScroll() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let turning = try await createNotebook(title: "Turning")
+        let scrolling = try await library.createNotebook(
+            title: "Scrolling",
+            cover: Cover(preset: .navyCloth),
+            paper: .standard,
+            pageSize: .a4,
+            pageNavigation: .verticalScroll,
+            folderID: nil
+        )
+
+        #expect(turning.pageNavigation == .pageTurning)
+        #expect(try await library.store(for: scrolling.id).manifest.notebook.pageNavigation == .verticalScroll)
+    }
+
     @Test func notebooksInTheTrashArePurgedAfterTheRetentionPeriod() async throws {
         defer { try? FileManager.default.removeItem(at: root) }
         let notebook = try await createNotebook()

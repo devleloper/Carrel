@@ -402,6 +402,17 @@ public actor NotebookStore {
         try commitEdit(updated, now: now)
     }
 
+    /// Changes how the editor moves between pages. It is a way of reading the notebook rather than an edit, so the
+    /// modification date stays as it is.
+    public func setPageNavigation(_ pageNavigation: PageNavigation) throws {
+        guard manifest.notebook.pageNavigation != pageNavigation else {
+            return
+        }
+        var updated = manifest
+        updated.notebook.pageNavigation = pageNavigation
+        try writeManifest(updated)
+    }
+
     /// Writes hashes and dates that `saveInk` kept in memory.
     public func writePendingManifestChanges() throws {
         guard hasUnwrittenManifestChanges else {

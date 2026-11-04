@@ -13,6 +13,9 @@ public struct Notebook: Identifiable, Hashable, Codable, Sendable {
     public var cover: Cover
     public var defaultPaper: Paper
     public var defaultPageSize: PageSize
+    /// The raw value of `pageNavigation`, kept as written: it is absent in notebooks created before the choice
+    /// existed, and a mode added by a newer app survives this one rewriting the manifest.
+    private var storedPageNavigation: String?
     public let createdAt: Date
     public var modifiedAt: Date
     public var deletedAt: Date?
@@ -45,6 +48,13 @@ public struct Notebook: Identifiable, Hashable, Codable, Sendable {
         deletedAt != nil
     }
 
+    /// How the editor moves between pages. A notebook that does not say, written before the choice existed or with a
+    /// mode this app does not know, scrolls vertically as it always did.
+    public var pageNavigation: PageNavigation {
+        get { storedPageNavigation.flatMap(PageNavigation.init(rawValue:)) ?? .unspecified }
+        set { storedPageNavigation = newValue.rawValue }
+    }
+
     enum CodingKeys: String, CodingKey {
         case id
         case title
@@ -55,6 +65,8 @@ public struct Notebook: Identifiable, Hashable, Codable, Sendable {
         case cover
         case defaultPaper
         case defaultPageSize
+        // Optional, so older builds that do not know it ignore it and the schema version stays the same.
+        case storedPageNavigation = "pageNavigation"
         case createdAt
         case modifiedAt
         case deletedAt

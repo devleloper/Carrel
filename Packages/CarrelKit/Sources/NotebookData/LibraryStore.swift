@@ -94,16 +94,18 @@ public actor LibraryStore {
         return LibraryContents(notebooks: notebooks, unreadable: unreadable)
     }
 
+    /// Creates a notebook with one page. It turns pages unless the caller asks for another way of moving between them.
     public func createNotebook(
         title: String,
         cover: Cover,
         paper: Paper,
         pageSize: PageSize,
+        pageNavigation: PageNavigation = .pageTurning,
         folderID: Folder.ID?,
         now: Date = .now
     ) async throws -> Notebook {
         let lastKey = await contents().notebooks.map(\.sortKey).max()
-        let notebook = Notebook(
+        var notebook = Notebook(
             title: title,
             folderID: folderID,
             cover: cover,
@@ -112,6 +114,7 @@ public actor LibraryStore {
             sortKey: SortKey.between(lastKey, nil),
             now: now
         )
+        notebook.pageNavigation = pageNavigation
         let firstPage = Page(sortKey: .initial, size: pageSize, paper: paper, now: now)
         openStores[notebook.id] = try NotebookStore.create(
             notebook,

@@ -18,6 +18,7 @@ struct FileFormatTests {
         #expect(manifest.notebook.defaultPageSize == .a4)
         #expect(manifest.notebook.createdAt == Date(timeIntervalSince1970: 1_800_000_000))
         #expect(manifest.notebook.isFavorite)
+        #expect(manifest.notebook.pageNavigation == .verticalScroll)
 
         let page = try #require(manifest.pages.first)
         #expect(page.sortKey == SortKey(rawValue: "i"))
@@ -62,6 +63,24 @@ struct FileFormatTests {
 
         let encoded = try JSONSerialization.jsonObject(with: JSONCoding.encode(manifest)) as? NSDictionary
         let golden = try JSONSerialization.jsonObject(with: Data(Self.notebookV2.utf8)) as? NSDictionary
+        #expect(encoded == golden)
+    }
+
+    /// How a notebook moves between pages is an optional field of version 2: older builds ignore it, and a manifest
+    /// without it opens with the vertical scroll it always had.
+    @Test func notebookManifestVersionTwoWithPageTurningDecodes() throws {
+        let manifest = try Self.decodeNotebookManifest(Self.notebookV2WithPageTurning)
+
+        #expect(manifest.schemaVersion == 2)
+        #expect(manifest.notebook.pageNavigation == .pageTurning)
+        #expect(try Self.decodeNotebookManifest(Self.notebookV2).notebook.pageNavigation == .verticalScroll)
+    }
+
+    @Test func notebookManifestVersionTwoWithPageTurningEncodesToTheSameFields() throws {
+        let manifest = try Self.decodeNotebookManifest(Self.notebookV2WithPageTurning)
+
+        let encoded = try JSONSerialization.jsonObject(with: JSONCoding.encode(manifest)) as? NSDictionary
+        let golden = try JSONSerialization.jsonObject(with: Data(Self.notebookV2WithPageTurning.utf8)) as? NSDictionary
         #expect(encoded == golden)
     }
 
@@ -292,6 +311,11 @@ struct FileFormatTests {
           "schemaVersion" : 2
         }
         """
+
+    private static let notebookV2WithPageTurning = notebookV2.replacing(
+        #""isFavorite" : true,"#,
+        with: #""isFavorite" : true, "pageNavigation" : "pageTurning","#
+    )
 
     private static let libraryV1 = """
         {

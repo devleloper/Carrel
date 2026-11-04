@@ -14,6 +14,19 @@ struct NotebookStoreTests {
         #expect(try await fixture.reopen().ink(for: fixture.pageID) == .ink(.sample(seed: 1)))
     }
 
+    @Test func theWayANotebookMovesBetweenPagesSurvivesReopeningWithoutCountingAsAnEdit() async throws {
+        let fixture = try NotebookFixture()
+        defer { fixture.remove() }
+        let modifiedAt = await fixture.store.manifest.notebook.modifiedAt
+        #expect(await fixture.store.manifest.notebook.pageNavigation == .verticalScroll)
+
+        try await fixture.store.setPageNavigation(.pageTurning)
+
+        let reopened = try await fixture.reopen().manifest.notebook
+        #expect(reopened.pageNavigation == .pageTurning)
+        #expect(reopened.modifiedAt == modifiedAt)
+    }
+
     @Test func manifestRecordsInkBeforeTheInkFileAppears() async throws {
         let fixture = try NotebookFixture()
         defer { fixture.remove() }
