@@ -17,6 +17,7 @@ struct NewNotebookSheet: View {
                         .font(.serifTitle(.title3))
                         .accessibilityIdentifier("notebookTitle")
                 }
+                .listRowBackground(Theme.surface)
                 Section("Cover") {
                     LazyVGrid(columns: coverColumns, spacing: Theme.Spacing.m) {
                         ForEach(CoverPreset.allCases, id: \.self) { preset in
@@ -25,6 +26,7 @@ struct NewNotebookSheet: View {
                     }
                     .padding(.vertical, Theme.Spacing.s)
                 }
+                .listRowBackground(Theme.surface)
                 Section("Paper") {
                     PaperChooser(paper: $draft.paper)
                         .padding(.vertical, Theme.Spacing.s)
@@ -34,7 +36,9 @@ struct NewNotebookSheet: View {
                         Text("A4 Landscape").tag(PageSize.a4.landscape)
                     }
                 }
+                .listRowBackground(Theme.surface)
             }
+            .groupedSurfaceBackground()
             .navigationTitle("New Notebook")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

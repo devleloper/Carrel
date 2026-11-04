@@ -43,6 +43,8 @@ All notable changes to this project are documented here. The format follows
 ### Changed
 
 - The dark theme uses the lighter, warmer Walnut palette.
+- In the dark theme the new notebook sheet and Settings take the Walnut desk and surface instead of the system's
+  cool gray.
 
 ### Fixed
 

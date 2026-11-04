@@ -17,6 +17,7 @@ struct SettingsView: View {
                 writingSection
                 aboutSection
             }
+            .groupedSurfaceBackground()
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -94,6 +95,7 @@ struct SettingsView: View {
                 """
             )
         }
+        .listRowBackground(Theme.surface)
     }
 
     private var writingSection: some View {
@@ -111,6 +113,7 @@ struct SettingsView: View {
                 """
             )
         }
+        .listRowBackground(Theme.surface)
     }
 
     private var aboutSection: some View {
@@ -123,6 +126,7 @@ struct SettingsView: View {
                 Text("None")
             }
         }
+        .listRowBackground(Theme.surface)
     }
 
     private var appVersion: String {
