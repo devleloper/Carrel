@@ -12,10 +12,35 @@ struct LibraryModelTests {
         directoryHint: .isDirectory
     )
 
-    private func makeModel() throws -> LibraryModel {
+    private func makeModel(preferences: NewNotebookPreferences? = nil) throws -> LibraryModel {
         let layout = LibraryLayout(root: root)
         let store = try LibraryStore(layout: layout, supportedContentVersion: InkCodec.supportedContentVersion)
-        return LibraryModel(store: store, snapshots: SnapshotStore(layout: layout))
+        let preferences = try preferences ?? NewNotebookPreferences(defaults: makeDefaults())
+        return LibraryModel(store: store, snapshots: SnapshotStore(layout: layout), preferences: preferences)
+    }
+
+    private func makeDefaults() throws -> UserDefaults {
+        try #require(UserDefaults(suiteName: "LibraryModelTests-\(UUID().uuidString)"))
+    }
+
+    @Test func newNotebooksTurnPagesByDefault() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let model = try makeModel()
+
+        let notebook = try #require(await model.create(NotebookDraft(title: "Physics")))
+
+        #expect(notebook.pageNavigation == .pageTurning)
+    }
+
+    @Test func newNotebooksFollowThePagesSettingAcrossLaunches() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let defaults = try makeDefaults()
+        NewNotebookPreferences(defaults: defaults).pageNavigation = .verticalScroll
+        let model = try makeModel(preferences: NewNotebookPreferences(defaults: defaults))
+
+        let notebook = try #require(await model.create(NotebookDraft(title: "Physics")))
+
+        #expect(notebook.pageNavigation == .verticalScroll)
     }
 
     @Test func blankTitlesBecomeUntitled() async throws {

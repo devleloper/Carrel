@@ -157,7 +157,7 @@
     "Folders" : {
 
     },
-    "Follows Settings › Apple Pencil › Only Draw with Apple Pencil. When fingers can draw, scroll with two fingers." : {
+    "Follows Settings › Apple Pencil › Only Draw with Apple Pencil. When fingers can draw, scroll with two fingers and turn pages from the edge of the screen." : {
 
     },
     "Forest Cloth" : {
@@ -257,6 +257,9 @@
 
     },
     "New Notebook" : {
+
+    },
+    "New Notebooks" : {
 
     },
     "New Page" : {
@@ -474,6 +477,9 @@
 
     },
     "Trash Is Empty" : {
+
+    },
+    "Turn pages one at a time with a swipe, or scroll through them. Change it for one notebook in the editor under More or in the View menu." : {
 
     },
     "Undo" : {

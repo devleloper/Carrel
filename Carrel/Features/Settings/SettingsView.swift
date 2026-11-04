@@ -1,9 +1,11 @@
+import NotebookDomain
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
 struct SettingsView: View {
     @Environment(BackupModel.self) private var backup
+    @Environment(NewNotebookPreferences.self) private var newNotebooks
     @Environment(\.dismiss) private var dismiss
     @State private var backupFile: SharedFile?
     @State private var isChoosingBackup = false
@@ -14,6 +16,7 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 dataSection
+                pagesSection
                 writingSection
                 aboutSection
             }
@@ -98,6 +101,27 @@ struct SettingsView: View {
         .listRowBackground(Theme.surface)
     }
 
+    private var pagesSection: some View {
+        @Bindable var newNotebooks = newNotebooks
+        return Section {
+            Picker("New Notebooks", selection: $newNotebooks.pageNavigation) {
+                ForEach(PageNavigation.allCases, id: \.self) { mode in
+                    Text(mode.title).tag(mode)
+                }
+            }
+            .accessibilityIdentifier("newNotebookPageNavigation")
+        } header: {
+            Text("Pages")
+        } footer: {
+            Text(
+                """
+                Turn pages one at a time with a swipe, or scroll through them. \
+                Change it for one notebook in the editor under More or in the View menu.
+                """
+            )
+        }
+    }
+
     private var writingSection: some View {
         Section {
             LabeledContent("Drawing with Finger") {
@@ -109,7 +133,7 @@ struct SettingsView: View {
             Text(
                 """
                 Follows Settings › Apple Pencil › Only Draw with Apple Pencil. \
-                When fingers can draw, scroll with two fingers.
+                When fingers can draw, scroll with two fingers and turn pages from the edge of the screen.
                 """
             )
         }

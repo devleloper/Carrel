@@ -6,13 +6,20 @@ final class AppDependencies {
     let libraryModel: LibraryModel
     let backupModel: BackupModel
     let toolPalette: ToolPaletteModel
+    let newNotebookPreferences: NewNotebookPreferences
 
     init(arguments: [String] = ProcessInfo.processInfo.arguments) throws {
         let isUITesting = arguments.contains("-ui-testing")
         let layout = LibraryLayout(root: isUITesting ? Self.uiTestingLibraryRoot() : Self.libraryRoot)
         let defaults = isUITesting ? Self.uiTestingDefaults() : .standard
         let store = try LibraryStore(layout: layout, supportedContentVersion: InkCodec.supportedContentVersion)
-        let libraryModel = LibraryModel(store: store, snapshots: SnapshotStore(layout: layout))
+        let preferences = NewNotebookPreferences(defaults: defaults)
+        let libraryModel = LibraryModel(
+            store: store,
+            snapshots: SnapshotStore(layout: layout),
+            preferences: preferences
+        )
+        self.newNotebookPreferences = preferences
         self.libraryModel = libraryModel
         self.backupModel = BackupModel(backup: LibraryBackup(store: store), defaults: defaults) {
             await libraryModel.load()

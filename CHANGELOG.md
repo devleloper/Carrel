@@ -42,6 +42,7 @@ All notable changes to this project are documented here. The format follows
 - Page turning: new notebooks show one page at a time and turn it with a page curl that follows the finger. Past
   the last page waits a new page that the first stroke keeps. Apple Pencil only writes; with drawing by finger, a
   swipe from the left or right edge turns the page. Under Reduce Motion pages cross-fade instead of curling.
+- Settings › Pages chooses whether new notebooks turn pages, the default, or scroll vertically.
 - View menu Next Page (⌘→) and Previous Page (⌘←), and a switch between Page Turning and Vertical Scroll for each
   notebook, also under More in the editor. VoiceOver turns pages with a three-finger swipe.
 

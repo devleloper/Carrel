@@ -39,10 +39,12 @@ final class LibraryModel {
 
     private let store: LibraryStore
     private let snapshots: SnapshotStore
+    private let preferences: NewNotebookPreferences
 
-    init(store: LibraryStore, snapshots: SnapshotStore) {
+    init(store: LibraryStore, snapshots: SnapshotStore, preferences: NewNotebookPreferences) {
         self.store = store
         self.snapshots = snapshots
+        self.preferences = preferences
     }
 
     var currentSection: Section {
@@ -106,12 +108,14 @@ final class LibraryModel {
     func create(_ draft: NotebookDraft) async -> Notebook? {
         let title = Title.normalized(draft.title) ?? String(localized: "Untitled")
         let folderID = currentFolderID
+        let pageNavigation = preferences.pageNavigation
         return await perform {
             try await store.createNotebook(
                 title: title,
                 cover: Cover(preset: draft.cover),
                 paper: draft.paper,
                 pageSize: draft.pageSize,
+                pageNavigation: pageNavigation,
                 folderID: folderID
             )
         }

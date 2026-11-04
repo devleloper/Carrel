@@ -55,6 +55,24 @@ final class PageTurningFlowTests: XCTestCase {
         XCTAssertTrue(wait(for: status, toStartWith: "Page 2 of 2"), "Switching should stay on the second page")
     }
 
+    @MainActor
+    func testNewNotebooksScrollOnceSettingsSaySo() throws {
+        let app = XCUIApplication.launchedForUITesting()
+        app.buttons["Settings"].firstMatch.tap()
+        let setting = app.buttons["newNotebookPageNavigation"]
+        XCTAssertTrue(setting.waitForExistence(timeout: 5), "Settings should offer a choice for new notebooks")
+        setting.tap()
+        let verticalScroll = app.buttons["Vertical Scroll"]
+        XCTAssertTrue(verticalScroll.waitForExistence(timeout: 5))
+        verticalScroll.tap()
+        app.buttons["Done"].tap()
+
+        app.createNotebook(titled: "Seminar")
+
+        XCTAssertTrue(app.scrollViews["pages"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.otherElements["Page 1 of 1"].exists, "The new notebook should scroll instead of turning")
+    }
+
     /// Draws a short stroke across the middle of the page.
     @MainActor
     private func write(in window: XCUIElement) {
