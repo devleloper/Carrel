@@ -259,6 +259,12 @@
     "New Notebook" : {
 
     },
+    "New Page" : {
+
+    },
+    "Next Page" : {
+
+    },
     "Night" : {
 
     },
@@ -308,6 +314,9 @@
         }
       }
     },
+    "Page Turning" : {
+
+    },
     "Pages" : {
 
     },
@@ -333,6 +342,9 @@
 
     },
     "Plum" : {
+
+    },
+    "Previous Page" : {
 
     },
     "Recently Deleted" : {
@@ -413,6 +425,9 @@
     "Style" : {
 
     },
+    "Swipe left or right with three fingers to turn the page." : {
+
+    },
     "The file of this image is missing from the notebook. Insert the image again." : {
 
     },
@@ -474,6 +489,9 @@
 
     },
     "Version" : {
+
+    },
+    "Vertical Scroll" : {
 
     },
     "Watercolor" : {

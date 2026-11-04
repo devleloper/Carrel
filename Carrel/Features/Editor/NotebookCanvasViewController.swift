@@ -2,16 +2,18 @@ import NotebookDomain
 import PencilKit
 import UIKit
 
-/// The writing surface: pages stacked vertically in a zoomable scroll view.
+/// The writing surface of a notebook that scrolls: pages stacked vertically in a zoomable scroll view.
 ///
 /// Only pages near the visible area get a live `PKCanvasView`, which keeps memory flat for long notebooks.
-final class NotebookCanvasViewController: UIViewController {
+final class NotebookCanvasViewController: UIViewController, WritingSurface {
     var onShowPalette: ((CGPoint?) -> Void)?
 
-    /// Height of the editor's top bar below the system safe area.
     var topBarHeight: CGFloat {
         get { stackView.topBarHeight }
-        set { stackView.topBarHeight = newValue }
+        set {
+            stackView.topBarHeight = newValue
+            scrollToInitialPage()
+        }
     }
 
     private let session: EditorSession
@@ -19,6 +21,9 @@ final class NotebookCanvasViewController: UIViewController {
     private let stackView = PageStackView()
     private var pageViews: [PageView] = []
     private var displayedPages: [Page] = []
+    /// The page the notebook was on before it switched from turning pages; the stack scrolls there once it is laid
+    /// out in the window under the top bar.
+    private var initialPageIndex: Int?
 
     private let maximumLiveCanvases = 4
 
@@ -31,6 +36,7 @@ final class NotebookCanvasViewController: UIViewController {
     init(session: EditorSession, palette: ToolPaletteModel) {
         self.session = session
         self.palette = palette
+        self.initialPageIndex = session.currentPageIndex > 0 ? session.currentPageIndex : nil
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -67,6 +73,11 @@ final class NotebookCanvasViewController: UIViewController {
             name: UIScene.didActivateNotification,
             object: nil
         )
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        scrollToInitialPage()
     }
 
     override func didReceiveMemoryWarning() {
@@ -126,11 +137,40 @@ final class NotebookCanvasViewController: UIViewController {
         stackView.perform(command)
     }
 
-    func scroll(toPage pageID: Page.ID) {
+    /// Scrolls to the next or previous page; past the last page is the next-page outline.
+    func turn(_ turn: PageTurn) {
+        let target = session.currentPageIndex + (turn == .next ? 1 : -1)
+        guard pageViews.indices.contains(target) else {
+            return
+        }
+        stackView.scroll(toPageAt: target, animated: !UIAccessibility.isReduceMotionEnabled)
+    }
+
+    func show(page pageID: Page.ID) {
         guard let index = pageViews.firstIndex(where: { $0.page?.id == pageID }) else {
             return
         }
         stackView.scroll(toPageAt: index, animated: true)
+    }
+
+    func discardCanvases() {
+        for pageView in pageViews {
+            canvases.discard(of: pageView, displayScale: traitCollection.displayScale)
+        }
+    }
+
+    private func scrollToInitialPage() {
+        guard
+            let index = initialPageIndex,
+            pageViews.indices.contains(index),
+            stackView.layout != nil,
+            view.window != nil,
+            topBarHeight > 0
+        else {
+            return
+        }
+        initialPageIndex = nil
+        stackView.scroll(toPageAt: index, animated: false)
     }
 
     // MARK: Live canvases
@@ -147,6 +187,10 @@ final class NotebookCanvasViewController: UIViewController {
             } else if let canvas = pageView.canvas, !canvas.holdsInkWithoutPage {
                 canvases.discard(of: pageView, displayScale: traitCollection.displayScale)
             }
+        }
+        // Until the stack has scrolled to the page the notebook was on, the first page is in view.
+        guard initialPageIndex == nil else {
+            return
         }
         let current = layout.mostVisiblePage(in: visible, among: displayedPages.count) ?? 0
         if session.currentPageIndex != current {

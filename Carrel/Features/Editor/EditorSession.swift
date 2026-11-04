@@ -39,6 +39,8 @@ final class EditorSession: Identifiable {
     var scrollTarget: Page.ID?
     /// Set by the View menu; the canvas zooms and clears it.
     var zoomCommand: PageStackLayout.ZoomCommand?
+    /// Set by the View menu; the canvas turns or scrolls to the page and clears it.
+    var pageTurn: PageTurn?
 
     private let store: NotebookStore
     private let drawings: DrawingCache
@@ -185,6 +187,11 @@ final class EditorSession: Identifiable {
 
     func rename(to title: String) async {
         await perform { try await store.rename(to: title) }
+    }
+
+    /// Switches between turning pages and scrolling. The editor stays on the current page.
+    func setPageNavigation(_ pageNavigation: PageNavigation) async {
+        await perform { try await store.setPageNavigation(pageNavigation) }
     }
 
     /// Runs a change of the notebook and shows the result. A failed change leaves the store as it was.

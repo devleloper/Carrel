@@ -63,6 +63,20 @@ struct EditorSessionTests {
         #expect(session.trashedPages.map(\.id) == [page.id])
     }
 
+    @Test func switchingToVerticalScrollIsSavedAndStaysOnTheCurrentPage() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let (session, store) = try await openSession()
+        #expect(session.notebook.pageNavigation == .pageTurning)
+        _ = try #require(await session.appendPage())
+        session.currentPageIndex = 1
+
+        await session.setPageNavigation(.verticalScroll)
+
+        #expect(session.notebook.pageNavigation == .verticalScroll)
+        #expect(session.currentPageIndex == 1)
+        #expect(await store.manifest.notebook.pageNavigation == .verticalScroll)
+    }
+
     @Test func duplicatingAPageCopiesStrokesThatWereNotSavedYet() async throws {
         defer { try? FileManager.default.removeItem(at: root) }
         let (session, _) = try await openSession()

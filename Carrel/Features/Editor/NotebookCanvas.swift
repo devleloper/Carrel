@@ -1,20 +1,20 @@
 import SwiftUI
 
 /// Bridges the UIKit writing surface into SwiftUI. PencilKit drawings never pass through SwiftUI state:
-/// only page structure, the current tool and scroll requests do.
-struct NotebookCanvas: UIViewControllerRepresentable {
+/// only page structure, the current tool and requests to zoom or go to a page do.
+struct NotebookCanvas<Surface: WritingSurface>: UIViewControllerRepresentable {
     let session: EditorSession
     let palette: ToolPaletteModel
     let topBarHeight: CGFloat
     let onShowPalette: (CGPoint?) -> Void
 
-    func makeUIViewController(context: Context) -> NotebookCanvasViewController {
-        let controller = NotebookCanvasViewController(session: session, palette: palette)
+    func makeUIViewController(context: Context) -> Surface {
+        let controller = Surface(session: session, palette: palette)
         controller.onShowPalette = onShowPalette
         return controller
     }
 
-    func updateUIViewController(_ controller: NotebookCanvasViewController, context: Context) {
+    func updateUIViewController(_ controller: Surface, context: Context) {
         controller.topBarHeight = topBarHeight
         controller.show(session.pages)
         controller.apply(tool: palette.currentTool, isRulerActive: palette.isRulerActive)
@@ -23,9 +23,19 @@ struct NotebookCanvas: UIViewControllerRepresentable {
             controller.perform(command)
             Task { session.zoomCommand = nil }
         }
+        if let turn = session.pageTurn {
+            controller.turn(turn)
+            Task { session.pageTurn = nil }
+        }
         if let target = session.scrollTarget {
-            controller.scroll(toPage: target)
+            controller.show(page: target)
             Task { session.scrollTarget = nil }
         }
+    }
+
+    /// Switching between turning and scrolling replaces the surface. Its canvases go with their undo history, which
+    /// could otherwise act on canvases that no longer show a page; their drawings are already in the session.
+    static func dismantleUIViewController(_ controller: Surface, coordinator: ()) {
+        controller.discardCanvases()
     }
 }

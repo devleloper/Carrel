@@ -16,6 +16,7 @@ final class EditorTopBarTests: XCTestCase {
         let status = app.staticTexts["saveStatus"]
         XCTAssertTrue(status.waitForExistence(timeout: 10), "Creating a notebook should open it")
 
+        useVerticalScroll(in: app)
         showSecondPage(in: app)
         // Fingers draw in the simulator, which has no Apple Pencil setting; with Only Draw with Apple Pencil on,
         // this drag scrolls instead and the Undo checks below have nothing to undo.
@@ -55,6 +56,16 @@ final class EditorTopBarTests: XCTestCase {
 
         app.buttons["closeEditor"].tap()
         XCTAssertTrue(app.buttons["newNotebook"].firstMatch.waitForExistence(timeout: 10))
+    }
+
+    /// New notebooks turn pages; in the vertical stream the page above the current one lies under the bar.
+    @MainActor
+    private func useVerticalScroll(in app: XCUIApplication) {
+        app.buttons["More"].firstMatch.tap()
+        let verticalScroll = app.buttons["Vertical Scroll"]
+        XCTAssertTrue(verticalScroll.waitForExistence(timeout: 5), "More should offer vertical scroll")
+        verticalScroll.tap()
+        XCTAssertTrue(app.otherElements["Page 1 of 1"].waitForNonExistence(timeout: 5), "The notebook should scroll")
     }
 
     /// Duplicates the empty first page and jumps to the copy, which leaves the first page under the bar.

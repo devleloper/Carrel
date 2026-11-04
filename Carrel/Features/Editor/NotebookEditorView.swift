@@ -1,7 +1,8 @@
 import NotebookDomain
 import SwiftUI
 
-/// The editor: pages fill the window and scroll under the top bar; glass controls float above them.
+/// The editor: pages fill the window and scroll under the top bar, or turn one at a time; glass controls float above
+/// them.
 struct NotebookEditorView: View {
     @Bindable var session: EditorSession
     @Environment(ToolPaletteModel.self) private var palette
@@ -16,15 +17,9 @@ struct NotebookEditorView: View {
     var body: some View {
         ZStack {
             Theme.desk.ignoresSafeArea()
-            // The pencil gesture that opens the palette at the pen tip also closes it.
-            NotebookCanvas(
-                session: session,
-                palette: palette,
-                topBarHeight: topBarHeight,
-                onShowPalette: palette.togglePenTipPalette(at:)
-            )
-            .ignoresSafeArea()
-            .overlay { PenTipPaletteLayer(palette: palette) }
+            canvas
+                .ignoresSafeArea()
+                .overlay { PenTipPaletteLayer(palette: palette) }
         }
         // Inside the top bar's safe area, so the palette centers on the page area and never runs under the bar.
         .overlay { ToolPaletteView(palette: palette) }
@@ -70,6 +65,28 @@ struct NotebookEditorView: View {
             if phase != .active {
                 saveInBackground()
             }
+        }
+    }
+
+    /// A notebook's way of moving between pages picks the surface. Switching replaces it, on the same page.
+    @ViewBuilder
+    private var canvas: some View {
+        // The pencil gesture that opens the palette at the pen tip also closes it.
+        switch session.notebook.pageNavigation {
+        case .pageTurning:
+            NotebookCanvas<PageTurningViewController>(
+                session: session,
+                palette: palette,
+                topBarHeight: topBarHeight,
+                onShowPalette: palette.togglePenTipPalette(at:)
+            )
+        case .verticalScroll:
+            NotebookCanvas<NotebookCanvasViewController>(
+                session: session,
+                palette: palette,
+                topBarHeight: topBarHeight,
+                onShowPalette: palette.togglePenTipPalette(at:)
+            )
         }
     }
 
@@ -185,6 +202,8 @@ private struct EditorTopBar: View {
         Menu {
             Button("Rename…", systemImage: "pencil", action: onRename)
             Toggle("Ruler", systemImage: "ruler", isOn: $palette.isRulerActive)
+            // Also in the View menu, but reachable here without a keyboard.
+            PageNavigationPicker(session: session)
             Divider()
             Button("Export PDF", systemImage: "square.and.arrow.up", action: onExport)
         } label: {
