@@ -40,9 +40,15 @@ All notable changes to this project are documented here. The format follows
   after a pinch.
 - App icon: a closed notebook in green cloth with a brass ribbon bookmark, in Default, Dark, Clear and Tinted.
 
+### Changed
+
+- The dark theme uses the lighter, warmer Walnut palette.
+
 ### Fixed
 
 - A tap on the editor's top bar beside its buttons no longer scrolls the page or draws on it, with a finger or
   Apple Pencil.
 - A pinch on the pages no longer closes the editor without waiting for the save.
 - The palette at the pen tip opens beside the pen instead of further down the page, and never under the top bar.
+- Text on the accent color in the dark theme, on the selected sidebar row and the empty library's New Notebook
+  button, is dark instead of hard-to-read white.

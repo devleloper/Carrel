@@ -189,6 +189,8 @@ struct LibraryView: View {
                 } actions: {
                     Button("New Notebook") { isCreatingNotebook = true }
                         .buttonStyle(.glassProminent)
+                        // The system writes in white, which has 1.9:1 on the light accent of the dark theme.
+                        .foregroundStyle(Theme.onAccent)
                 }
             } else {
                 ContentUnavailableView.search(text: model.searchText)

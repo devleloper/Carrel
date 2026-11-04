@@ -6,10 +6,13 @@ enum Theme {
     static let primaryText = Color(uiColor: Palette.primaryText)
     static let secondaryText = Color(uiColor: Palette.secondaryText)
     static let accent = Color(uiColor: Palette.accent)
+    static let onAccent = Color(uiColor: Palette.onAccent)
     static let secondaryAccent = Color(uiColor: Palette.secondaryAccent)
     static let destructive = Color(uiColor: Palette.destructive)
     static let pageShadow = Color(uiColor: Palette.pageShadow)
     static let separator = Color(uiColor: Palette.separator)
+    static let groupedBackground = Color(uiColor: Palette.groupedBackground)
+    static let surface = Color(uiColor: Palette.surface)
 
     enum Spacing {
         static let xs: CGFloat = 4

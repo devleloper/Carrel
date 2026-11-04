@@ -7,6 +7,13 @@ extension UIColor {
         }
     }
 
+    /// A role whose light value is still the system's color, resolved for the same traits.
+    nonisolated convenience init(light: UIColor, dark: UInt32) {
+        self.init { traits in
+            traits.userInterfaceStyle == .dark ? UIColor(hex: dark) : light.resolvedColor(with: traits)
+        }
+    }
+
     nonisolated convenience init(hex: UInt32) {
         self.init(
             red: CGFloat((hex >> 16) & 0xFF) / 255,
