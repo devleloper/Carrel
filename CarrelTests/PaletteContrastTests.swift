@@ -119,6 +119,7 @@ struct PaletteContrastTests {
         for (color, system) in systemColors {
             #expect(color.resolvedColor(with: light).hexValue == system.resolvedColor(with: light).hexValue)
         }
+        #expect(Palette.coverEdge.resolvedColor(with: light).cgColor.alpha == 0)
         #expect(abs(Palette.nightPaperEdge.resolvedColor(with: light).cgColor.alpha - 0.08) < 0.001)
     }
 }

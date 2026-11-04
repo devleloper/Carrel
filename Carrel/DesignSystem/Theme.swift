@@ -13,6 +13,7 @@ enum Theme {
     static let separator = Color(uiColor: Palette.separator)
     static let groupedBackground = Color(uiColor: Palette.groupedBackground)
     static let surface = Color(uiColor: Palette.surface)
+    static let coverEdge = Color(uiColor: Palette.coverEdge)
 
     enum Spacing {
         static let xs: CGFloat = 4

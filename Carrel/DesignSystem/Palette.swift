@@ -20,6 +20,10 @@ enum Palette {
     /// Text printed on the paper labels of covers. Covers are objects on the desk and keep their colors in dark mode.
     static let coverLabelText = UIColor(hex: 0x2B241E)
     static let coverLabelPaper = UIColor(hex: 0xF6EEDC)
+    /// The light catching the top edge of a cover on the dark desk, which Black Leather would otherwise blend into.
+    static let coverEdge = UIColor { traits in
+        traits.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: 0.08) : .clear
+    }
     /// The edge of Night paper, which looks the same in either theme. Its strength follows the desk rather than the
     /// paper: Night is darker than the Walnut desk, and the edge keeps it reading as a sheet lying on the desk.
     static let nightPaperEdge = UIColor { traits in

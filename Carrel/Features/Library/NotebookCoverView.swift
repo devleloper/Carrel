@@ -31,6 +31,10 @@ struct NotebookCoverView: View {
                 label(title)
             }
         }
+        // Clear in the light theme, where the shadow already lifts the cover off the desk.
+        .overlay(alignment: .top) {
+            Rectangle().fill(Theme.coverEdge).frame(height: 0.5)
+        }
         .clipShape(shape)
         .overlay(alignment: .topTrailing) {
             if isFavorite {
