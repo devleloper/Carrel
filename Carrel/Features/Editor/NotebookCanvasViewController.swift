@@ -98,6 +98,10 @@ final class NotebookCanvasViewController: UIViewController {
             )
         }
         applyInputPolicy()
+        // Pages take their paper's appearance, so they learn the desk's from here when the theme changes.
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (controller: Self, _) in
+            controller.view.setNeedsLayout()
+        }
     }
 
     override func viewDidLayoutSubviews() {
@@ -231,6 +235,7 @@ final class NotebookCanvasViewController: UIViewController {
         for (index, pageView) in pageViews.enumerated() {
             pageView.frame = layout.pageFrames[index]
             pageView.showsEdges = layout.showsEdges(ofPageAt: index)
+            pageView.deskAppearance = traitCollection.userInterfaceStyle
             pageView.apply(scale: layout.scale)
         }
         documentView.frame = CGRect(origin: .zero, size: layout.contentSize)

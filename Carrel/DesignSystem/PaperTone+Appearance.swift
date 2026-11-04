@@ -12,9 +12,9 @@ extension PaperTone {
         }
     }
 
-    /// The line around a page on this paper. Night casts no visible shadow on the dark desk, so it gets a faint
-    /// light edge instead. Pages keep it on the light desk too: they take their paper's appearance, not the
-    /// desk's, and against the light desk the shadow already separates the page.
+    /// The line around a page on this paper. Night is darker than the dark desk and casts little visible shadow on
+    /// it, so it gets a faint light edge instead, a little stronger there than on the light desk, where the shadow
+    /// already separates the page. It is resolved against the desk's appearance, not the paper's.
     var edge: UIColor? {
         switch self {
         case .white, .cream, .linen: nil

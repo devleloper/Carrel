@@ -1,3 +1,4 @@
+import NotebookDomain
 import Testing
 import UIKit
 
@@ -81,6 +82,19 @@ struct PaletteContrastTests {
         #expect(ratio >= 1.2 && ratio <= 1.4)
     }
 
+    /// Night paper is darker than the Walnut desk. Its edge must stay lighter than the paper and the desk, a lit edge
+    /// rather than the rim of a hole, and about as distinct from the desk as the 8% edge was from the old one (1.4:1).
+    @Test func nightPaperKeepsAVisibleEdgeOnTheWalnutDesk() {
+        let nightColor = PaperRenderer.colors(for: .night).background
+        let night = components(of: nightColor, in: dark)
+        let desk = components(of: Palette.desk, in: dark)
+        let edge = components(of: Palette.nightPaperEdge, over: nightColor, in: dark)
+
+        #expect(luminance(night) < luminance(desk))
+        #expect(luminance(edge) > luminance(desk))
+        #expect(contrast(edge, desk) >= 1.35)
+    }
+
     /// Walnut replaced only the dark values; the light theme is the one the proposal specified.
     @Test func lightValuesAreUnchanged() {
         let expected: [(UIColor, UInt32)] = [
@@ -105,5 +119,6 @@ struct PaletteContrastTests {
         for (color, system) in systemColors {
             #expect(color.resolvedColor(with: light).hexValue == system.resolvedColor(with: light).hexValue)
         }
+        #expect(abs(Palette.nightPaperEdge.resolvedColor(with: light).cgColor.alpha - 0.08) < 0.001)
     }
 }

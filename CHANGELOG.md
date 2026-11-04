@@ -54,3 +54,5 @@ All notable changes to this project are documented here. The format follows
 - The palette at the pen tip opens beside the pen instead of further down the page, and never under the top bar.
 - Text on the accent color in the dark theme, on the selected sidebar row and the empty library's New Notebook
   button, is dark instead of hard-to-read white.
+- On the dark desk every page casts the desk's dark shadow whatever its paper, and Night paper gets a stronger edge,
+  so it reads as a sheet on the lighter desk rather than a hole in it.

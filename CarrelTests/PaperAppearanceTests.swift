@@ -98,6 +98,30 @@ struct PaperAppearanceTests {
         #expect(pageView.layer.borderWidth == 0)
     }
 
+    /// A page takes its paper's appearance, but its shadow and edge lie on the desk and follow the desk's.
+    @Test func theShadowAndEdgeOfAPageFollowTheDesk() throws {
+        let pageView = PageView(frame: CGRect(x: 0, y: 0, width: 600, height: 800))
+        pageView.page = page(on: .night)
+        let lightDeskEdge = try #require(pageView.layer.borderColor?.alpha)
+
+        pageView.deskAppearance = .dark
+
+        let darkDeskEdge = try #require(pageView.layer.borderColor?.alpha)
+        #expect(darkDeskEdge > lightDeskEdge, "Night is darker than the dark desk and needs a stronger edge")
+        #expect(pageView.layer.shadowColor?.components?.prefix(3).allSatisfy { $0 == 0 } == true)
+
+        pageView.page = page(on: .white)
+        #expect(pageView.overrideUserInterfaceStyle == .light)
+        #expect(
+            pageView.layer.shadowColor?.components?.prefix(3).allSatisfy { $0 == 0 } == true,
+            "Light paper on the dark desk casts the dark desk's shadow"
+        )
+
+        pageView.deskAppearance = .light
+        let lightShadow = Palette.pageShadow.resolvedColor(with: UITraitCollection(userInterfaceStyle: .light))
+        #expect(pageView.layer.shadowColor == lightShadow.cgColor)
+    }
+
     @Test func aCachedInkImageIsDroppedWhenThePaperChangesAppearance() throws {
         let pageView = PageView(frame: CGRect(x: 0, y: 0, width: 600, height: 800))
         pageView.page = page(on: .cream)

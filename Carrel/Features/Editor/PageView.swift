@@ -52,6 +52,15 @@ final class PageView: UIView {
             }
         }
     }
+    /// The appearance of the desk around the page. The page itself takes its paper's appearance, so what lies on the
+    /// desk, the shadow, the edge of Night paper and the dashed outline, is resolved against this one instead.
+    var deskAppearance = UIUserInterfaceStyle.light {
+        didSet {
+            if oldValue != deskAppearance {
+                updateDeskColors()
+            }
+        }
+    }
 
     private(set) var canvas: PageCanvasView?
     /// Points on screen per point of page.
@@ -83,16 +92,14 @@ final class PageView: UIView {
         addSubview(unavailableLabel)
 
         outlineLayer.fillColor = nil
-        outlineLayer.strokeColor = Palette.secondaryText.cgColor
         outlineLayer.lineDashPattern = [6, 6]
         outlineLayer.lineWidth = 1
         layer.addSublayer(outlineLayer)
 
-        layer.shadowColor = Palette.pageShadow.cgColor
         layer.shadowRadius = 6
         layer.shadowOffset = CGSize(width: 0, height: 2)
         overrideUserInterfaceStyle = paper.tone.inkAppearance
-        updateOutline()
+        updateDeskColors()
     }
 
     @available(*, unavailable)
@@ -164,8 +171,18 @@ final class PageView: UIView {
         paperView.alpha = isOutline ? 0.45 : 1
         layer.shadowOpacity = isOutline || !showsEdges ? 0 : Float(Theme.Elevation.page)
         let edge = isOutline ? nil : paper.tone.edge
-        layer.borderColor = edge?.cgColor
+        layer.borderColor = edge?.resolvedColor(with: deskTraits).cgColor
         layer.borderWidth = edge == nil ? 0 : 1
+    }
+
+    private var deskTraits: UITraitCollection {
+        UITraitCollection(userInterfaceStyle: deskAppearance)
+    }
+
+    private func updateDeskColors() {
+        layer.shadowColor = Palette.pageShadow.resolvedColor(with: deskTraits).cgColor
+        outlineLayer.strokeColor = Palette.secondaryText.resolvedColor(with: deskTraits).cgColor
+        updateOutline()
     }
 
     func pageDidMaterialize() {
