@@ -344,7 +344,9 @@ final class PageTurningViewController: UIViewController, WritingSurface {
             session.currentPageIndex = currentPage
         }
         // The top bar's soft edge follows the scroll view of the page on screen.
-        setContentScrollView(controller.stackView, for: .top)
+        if contentScrollView(for: .top) !== controller.stackView {
+            setContentScrollView(controller.stackView, for: .top)
+        }
         updateSwipes()
     }
 
