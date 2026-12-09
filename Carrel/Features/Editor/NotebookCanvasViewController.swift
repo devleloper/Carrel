@@ -139,7 +139,12 @@ final class NotebookCanvasViewController: UIViewController, WritingSurface {
 
     /// Scrolls to the next or previous page; past the last page is the next-page outline.
     func turn(_ turn: PageTurn) {
-        let target = session.currentPageIndex + (turn == .next ? 1 : -1)
+        // The session's index never names the next-page outline, so from the outline it would skip the last page.
+        let current =
+            stackView.layout.flatMap {
+                $0.mostVisiblePage(in: stackView.visibleDocumentRect, among: pageViews.count)
+            } ?? session.currentPageIndex
+        let target = current + (turn == .next ? 1 : -1)
         guard pageViews.indices.contains(target) else {
             return
         }
