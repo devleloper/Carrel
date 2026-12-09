@@ -36,6 +36,9 @@ final class PageTurningViewController: UIViewController, WritingSurface {
     /// works on a page turned away from a moment ago.
     private var recentSlots: [Slot] = []
     private var isTurning = false
+    /// Set by a VoiceOver turn. The page VoiceOver was on leaves the screen with the turn, so focus moves to the new
+    /// page once it shows; otherwise it would land outside the pages and the next swipe would not turn them.
+    private var focusesShownPage = false
     private var curlGestures: [UIGestureRecognizer] = []
     private var swipeFilters: [SwipeFilter] = []
     /// Turns the page with a cross-fade under Reduce Motion, where the curl is off.
@@ -348,6 +351,10 @@ final class PageTurningViewController: UIViewController, WritingSurface {
             setContentScrollView(controller.stackView, for: .top)
         }
         updateSwipes()
+        if focusesShownPage {
+            focusesShownPage = false
+            UIAccessibility.post(notification: .layoutChanged, argument: controller.pageView)
+        }
     }
 
     private func updateAccessibility(of controller: SinglePageViewController) {
@@ -457,11 +464,10 @@ final class PageTurningViewController: UIViewController, WritingSurface {
         case .right, .previous: turn = .previous
         default: return false
         }
-        guard let current = currentController.flatMap({ index(of: $0.slot) }), turnPage(turn) else {
+        guard turnPage(turn) else {
             return false
         }
-        let target = slot(at: current + (turn == .next ? 1 : -1))
-        UIAccessibility.post(notification: .pageScrolled, argument: accessibilityName(of: target))
+        focusesShownPage = true
         return true
     }
 
