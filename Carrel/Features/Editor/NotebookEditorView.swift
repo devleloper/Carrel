@@ -102,9 +102,10 @@ struct NotebookEditorView: View {
     }
 
     private func saveInBackground() {
-        let autosaver = session.autosaver
+        let session = session
         BackgroundTask.run(named: "Save notebook") {
-            await autosaver.flush()
+            await session.imageEditsSaved()
+            await session.autosaver.flush()
         }
     }
 

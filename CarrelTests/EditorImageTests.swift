@@ -2,6 +2,7 @@ import Foundation
 import NotebookData
 import NotebookDomain
 import PDFKit
+import PencilKit
 import Testing
 import UIKit
 
@@ -76,6 +77,28 @@ struct EditorImageTests {
         let origin = CGPoint(x: -point.x, y: point.y + 1 - CGFloat(image.height))
         context.draw(image, in: CGRect(origin: origin, size: CGSize(width: image.width, height: image.height)))
         return Array(pixel[0..<3])
+    }
+
+    /// A thick black line across the page at `y`, in page points.
+    private func line(at y: CGFloat) -> PKDrawing {
+        let points = [CGPoint(x: 20, y: y), CGPoint(x: 560, y: y)].map {
+            PKStrokePoint(
+                location: $0,
+                timeOffset: 0,
+                size: CGSize(width: 16, height: 16),
+                opacity: 1,
+                force: 1,
+                azimuth: 0,
+                altitude: .pi / 2
+            )
+        }
+        let stroke = PKStroke(
+            ink: PKInk(.monoline, color: .black),
+            path: PKStrokePath(controlPoints: points, creationDate: .now),
+            transform: .identity,
+            mask: nil
+        )
+        return PKDrawing(strokes: [stroke])
     }
 
     private func isRed(_ rgb: [UInt8]) -> Bool {
@@ -187,7 +210,8 @@ struct EditorImageTests {
     @Test func theExportedPDFShowsImagesUnderTheInk() async throws {
         defer { try? FileManager.default.removeItem(at: root) }
         let (session, _) = try await openSession()
-        _ = try await placeImage(.red, in: session)
+        let (_, pageID) = try await placeImage(.red, in: session)
+        session.drawingDidChange(line(at: Self.frame.center.y), on: pageID)
 
         let url = try await session.exportPDF()
 
@@ -195,10 +219,72 @@ struct EditorImageTests {
         let size = page.bounds(for: .mediaBox).size
         let thumbnail = try #require(page.thumbnail(of: size, for: .mediaBox).cgImage)
         let scale = CGFloat(thumbnail.width) / size.width
-        let inside = CGPoint(x: Self.frame.center.x * scale, y: Self.frame.center.y * scale)
+        let onInk = CGPoint(x: Self.frame.center.x * scale, y: Self.frame.center.y * scale)
+        let onImage = CGPoint(x: Self.frame.center.x * scale, y: (Self.frame.y + 20) * scale)
         let outside = CGPoint(x: 20 * scale, y: 20 * scale)
-        #expect(isRed(try color(of: thumbnail, at: inside)))
+        #expect(try color(of: thumbnail, at: onInk).allSatisfy { $0 < 80 })
+        #expect(isRed(try color(of: thumbnail, at: onImage)))
         #expect(!isRed(try color(of: thumbnail, at: outside)))
+    }
+
+    @Test func anotherEditFinishingFirstKeepsAnImageThatIsNotSavedYet() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let (session, store) = try await openSession()
+        let page = try #require(session.pages.first)
+        let image = try #require(await session.importImage(try png(.red)))
+        let placement = ImagePlacement(assetID: image.assetID, frame: Self.frame)
+
+        session.addImage(placement, to: page.id)
+        await session.setPaper(Paper(style: .grid, tone: .white), forPage: page.id)
+
+        #expect(session.pages.first?.imagePlacements == [placement])
+        #expect(session.pages.first?.paper == Paper(style: .grid, tone: .white))
+        await session.imageEditsSaved()
+        #expect(await savedPlacements(of: page.id, in: store) == [placement])
+        #expect(session.selectedImage?.placementID == placement.id)
+    }
+
+    @Test func closingWaitsForImageEditsAndStaysOpenWhenOneFails() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let (session, store) = try await openSession()
+        let page = try #require(session.pages.first)
+        let image = try #require(await session.importImage(try png(.red)))
+        try FileManager.default.removeItem(at: store.package.imageURL(for: image.assetID))
+
+        session.addImage(ImagePlacement(assetID: image.assetID, frame: Self.frame), to: page.id)
+
+        #expect(await session.saveAll() == false)
+        #expect(session.errorMessage != nil)
+    }
+
+    @Test func undoReachesAnImageOnAPageInTheTrash() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let (session, store) = try await openSession()
+        let (placement, pageID) = try await placeImage(in: session)
+        _ = try #require(await session.appendPage())
+        session.deleteSelectedImage()
+        await session.imageEditsSaved()
+        await session.moveToTrash(pageID)
+
+        session.undoManager.undo()
+        await session.imageEditsSaved()
+
+        #expect(await savedPlacements(of: pageID, in: store) == [placement])
+        await session.restore(pageID)
+        #expect(session.pages.first { $0.id == pageID }?.imagePlacements == [placement])
+    }
+
+    @Test func placementsOfOneAssetShareOneDecodedImage() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let (session, _) = try await openSession()
+        let image = try #require(await session.importImage(try png(.red)))
+
+        async let first = session.image(of: image.assetID, pixelSize: 300)
+        async let second = session.image(of: image.assetID, pixelSize: 300)
+        let (a, b) = await (first, second)
+
+        #expect(a != nil)
+        #expect(a === b)
     }
 
     @Test func thumbnailsShowImagesInTheirColorsOnNightPaper() async throws {

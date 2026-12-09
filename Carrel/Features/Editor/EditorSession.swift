@@ -53,6 +53,8 @@ final class EditorSession: Identifiable {
     /// Image edits are shown at once and written one after another, in the order they were made.
     @ObservationIgnored private var imageWrites: Task<Void, Never>?
     @ObservationIgnored private var pendingImageWrites = 0
+    /// The last image edit that could not be written, until one is written again; closing the editor reports it.
+    @ObservationIgnored private var imageWriteError: (any Error)?
 
     private init(store: NotebookStore, manifest: NotebookManifest, autosavePolicy: AutosavePolicy) {
         let drawings = DrawingCache()
@@ -72,11 +74,13 @@ final class EditorSession: Identifiable {
         pages.indices.contains(currentPageIndex) ? pages[currentPageIndex] : nil
     }
 
-    /// Writes everything now. Returns `false` and sets `errorMessage` when something could not be saved; the
-    /// editor then stays open, so unsaved strokes are not thrown away with it.
+    /// Writes everything now: ink, and image edits still on their way to the store. Returns `false` and sets
+    /// `errorMessage` when something could not be saved; the editor then stays open, so unsaved changes are not
+    /// thrown away with it.
     func saveAll() async -> Bool {
+        await imageEditsSaved()
         await autosaver.flush()
-        guard let error = autosaver.lastError else {
+        guard let error = imageWriteError ?? autosaver.lastError else {
             return true
         }
         errorMessage = UserFacingError.message(for: error)
@@ -165,15 +169,26 @@ final class EditorSession: Identifiable {
 
     /// Read-only pages are exported with their paper and images only: their ink cannot be decoded on this system.
     func exportPDF() async throws -> URL {
-        await imageWrites?.value
-        var contents: [PDFExporter.Content] = []
-        for page in pages {
-            let drawing = await ink(for: page.id).drawing
-            // Images are decoded at the resolution of the ink: sharp in print, small on disk.
-            let images = await decodedImages(for: page.imagePlacements, scale: PDFExporter.rasterScale)
-            contents.append(PDFExporter.Content(page: page, drawing: drawing, images: images))
+        await imageEditsSaved()
+        return try await PDFExporter.export(title: notebook.title, pages: pages) { page in
+            let drawing = await self.ink(for: page.id).drawing
+            let images = await self.exportImages(for: page.imagePlacements)
+            return PDFExporter.Content(page: page, drawing: drawing, images: images)
         }
-        return try PDFExporter.export(title: notebook.title, pages: contents)
+    }
+
+    /// Images for one exported page, decoded at the resolution of the ink: sharp in print, small on disk. They bypass
+    /// the cache of the images on screen, which they would push out, and go once their page is written.
+    private func exportImages(for placements: [ImagePlacement]) async -> [AssetID: CGImage] {
+        var images: [AssetID: CGImage] = [:]
+        for (assetID, side) in longestSides(of: placements) {
+            guard let url = store.imageURL(for: assetID) else {
+                continue
+            }
+            let size = DecodedImages.bucket(for: side * PDFExporter.rasterScale, largest: 4096)
+            images[assetID] = await ImageDecoder.image(at: url, maxPixelSize: size)
+        }
+        return images
     }
 
     private func decode(_ ink: InkData, for pageID: Page.ID) -> PageInk {
@@ -261,10 +276,12 @@ final class EditorSession: Identifiable {
     /// and registered later it would count as a new edit and clear redo. Undo targets the session rather than a
     /// canvas, so discarding a canvas when its page scrolls away keeps the history of the page's images.
     private func edit(_ edit: ImageEdit, on pageID: Page.ID, actionName: String) {
-        guard let pageIndex = pages.firstIndex(where: { $0.id == pageID }) else {
+        // A page moved to the Trash keeps its history: undo still edits it, and shows the result once it is restored.
+        let isInTrash = !pages.contains { $0.id == pageID }
+        guard let page = (isInTrash ? trashedPages : pages).first(where: { $0.id == pageID }) else {
             return
         }
-        var placements = pages[pageIndex].imagePlacements
+        var placements = page.imagePlacements
         let inverse: ImageEdit
         let selection: ImageSelection?
         switch edit {
@@ -289,8 +306,13 @@ final class EditorSession: Identifiable {
             inverse = .add(placements.remove(at: index), index: index)
             selection = nil
         }
-        pages[pageIndex].imagePlacements = placements
-        selectedImage = selection
+        if isInTrash {
+            trashedPages = trashedPages.map { $0.id == pageID ? $0.withImagePlacements(placements) : $0 }
+            selectedImage = nil
+        } else {
+            pages = pages.map { $0.id == pageID ? $0.withImagePlacements(placements) : $0 }
+            selectedImage = selection
+        }
         undoManager.registerUndo(withTarget: self) { session in
             session.edit(inverse, on: pageID, actionName: actionName)
         }
@@ -317,7 +339,9 @@ final class EditorSession: Identifiable {
                 case .remove(let placementID):
                     try await store.removeImagePlacement(placementID, fromPage: pageID)
                 }
+                imageWriteError = nil
             } catch {
+                imageWriteError = error
                 errorMessage = UserFacingError.message(for: error)
                 // The history would replay edits on images that were never saved.
                 undoManager.removeAllActions(withTarget: self)
@@ -334,16 +358,21 @@ final class EditorSession: Identifiable {
 
     /// Decodes the images the placements show, each asset once, at `scale` pixels per page point.
     private func decodedImages(for placements: [ImagePlacement], scale: CGFloat) async -> [AssetID: CGImage] {
-        var longestSides: [AssetID: Double] = [:]
-        for placement in placements {
-            let side = max(placement.frame.width, placement.frame.height)
-            longestSides[placement.assetID] = max(longestSides[placement.assetID] ?? 0, side)
-        }
         var images: [AssetID: CGImage] = [:]
-        for (assetID, side) in longestSides {
+        for (assetID, side) in longestSides(of: placements) {
             images[assetID] = await image(of: assetID, pixelSize: side * scale)
         }
         return images
+    }
+
+    /// The longest side, in page points, that each asset is shown at.
+    private func longestSides(of placements: [ImagePlacement]) -> [AssetID: Double] {
+        var sides: [AssetID: Double] = [:]
+        for placement in placements {
+            let side = max(placement.frame.width, placement.frame.height)
+            sides[placement.assetID] = max(sides[placement.assetID] ?? 0, side)
+        }
+        return sides
     }
 
     // MARK: Pages
@@ -403,13 +432,39 @@ final class EditorSession: Identifiable {
         }
     }
 
+    /// Shows the notebook as the store has it. Image edits still on their way to the store stay as they are shown,
+    /// so another edit finishing first, such as a change of paper, does not take them back.
     private func apply(_ manifest: NotebookManifest) {
         notebook = manifest.notebook
-        pages = manifest.activePages
-        trashedPages = manifest.trashedPages
+        guard pendingImageWrites > 0 else {
+            pages = manifest.activePages
+            trashedPages = manifest.trashedPages
+            return finishApplying()
+        }
+        var shownImages: [Page.ID: [ImagePlacement]] = [:]
+        for page in pages + trashedPages {
+            shownImages[page.id] = page.imagePlacements
+        }
+        let keepingShownImages = { (page: Page) in
+            page.withImagePlacements(shownImages[page.id] ?? page.imagePlacements)
+        }
+        pages = manifest.activePages.map(keepingShownImages)
+        trashedPages = manifest.trashedPages.map(keepingShownImages)
+        finishApplying()
+    }
+
+    private func finishApplying() {
         currentPageIndex = min(currentPageIndex, max(pages.count - 1, 0))
         if let selectedImage, placement(selectedImage) == nil {
             self.selectedImage = nil
         }
+    }
+}
+
+extension Page {
+    fileprivate func withImagePlacements(_ placements: [ImagePlacement]) -> Page {
+        var page = self
+        page.imagePlacements = placements
+        return page
     }
 }

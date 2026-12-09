@@ -92,12 +92,11 @@ final class PageImagesView: UIView {
     }
 
     private func load(_ imageView: PlacedImageView) {
-        let pixelSize = max(imageView.bounds.width, imageView.bounds.height) * pixelsPerPoint
-        guard let loadImage, imageView.needsImage(at: pixelSize) else {
+        guard let loadImage else {
             return
         }
-        imageView.load(pixelSize: pixelSize) { assetID in
-            await loadImage(assetID, pixelSize)
+        imageView.request(pixelSize: max(imageView.bounds.width, imageView.bounds.height) * pixelsPerPoint) {
+            await loadImage($0, $1)
         }
     }
 }
@@ -106,12 +105,16 @@ final class PageImagesView: UIView {
 private final class PlacedImageView: UIImageView {
     let assetID: AssetID
     private var loadedPixelSize: CGFloat = 0
+    /// The size the image is wanted at; a decode under way when it grows is followed by one at this size.
+    private var wantedPixelSize: CGFloat = 0
     private var loading: Task<Void, Never>?
 
     init(assetID: AssetID) {
         self.assetID = assetID
         super.init(frame: .zero)
         contentMode = .scaleToFill
+        // A turned image would show stair steps along its edges otherwise.
+        layer.allowsEdgeAntialiasing = true
         isAccessibilityElement = true
         accessibilityLabel = String(localized: "Image")
         accessibilityTraits = .image
@@ -130,16 +133,17 @@ private final class PlacedImageView: UIImageView {
         transform = CGAffineTransform(rotationAngle: rotation)
     }
 
-    /// Whether the image shown is too small for `pixelSize`; a larger one is kept, since it only costs memory, which
-    /// the page gives back when it leaves the visible area.
-    func needsImage(at pixelSize: CGFloat) -> Bool {
-        loading == nil && loadedPixelSize < pixelSize
-    }
-
-    func load(pixelSize: CGFloat, using loadImage: @escaping (AssetID) async -> CGImage?) {
+    /// Loads the image at `pixelSize` unless the one shown, or the one on its way, is at least that large. A larger
+    /// image is kept, since it only costs memory, which the page gives back when it leaves the visible area.
+    func request(pixelSize: CGFloat, using loadImage: @escaping (AssetID, CGFloat) async -> CGImage?) {
+        wantedPixelSize = max(wantedPixelSize, pixelSize)
+        guard loading == nil, loadedPixelSize < wantedPixelSize else {
+            return
+        }
+        let pixelSize = wantedPixelSize
         let assetID = assetID
         loading = Task { [weak self] in
-            let image = await loadImage(assetID)
+            let image = await loadImage(assetID, pixelSize)
             guard let self, !Task.isCancelled else {
                 return
             }
@@ -153,6 +157,10 @@ private final class PlacedImageView: UIImageView {
                 self.image = nil
                 backgroundColor = .secondarySystemFill
             }
+            // The image was made larger, or the page zoomed in, while this one was decoding.
+            if wantedPixelSize > loadedPixelSize {
+                request(pixelSize: wantedPixelSize, using: loadImage)
+            }
         }
     }
 
@@ -165,6 +173,7 @@ private final class PlacedImageView: UIImageView {
         cancelLoading()
         image = nil
         loadedPixelSize = 0
+        wantedPixelSize = 0
     }
 }
 

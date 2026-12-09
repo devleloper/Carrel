@@ -8,6 +8,8 @@ import NotebookDomain
 /// gives memory back under pressure on its own.
 final class DecodedImages {
     private let cache = NSCache<NSString, CGImage>()
+    /// Decodes under way. An asset shown by several placements is decoded once, and they share the one image.
+    private var decoding: [NSString: Task<CGImage?, Never>] = [:]
     private let largestSize = 4096
 
     init() {
@@ -21,10 +23,16 @@ final class DecodedImages {
         if let image = cache.object(forKey: key) {
             return image
         }
-        guard let image = await ImageDecoder.image(at: url, maxPixelSize: size) else {
-            return nil
+        if let decode = decoding[key] {
+            return await decode.value
         }
-        cache.setObject(image, forKey: key, cost: image.bytesPerRow * image.height)
+        let decode = Task { await ImageDecoder.image(at: url, maxPixelSize: size) }
+        decoding[key] = decode
+        let image = await decode.value
+        decoding[key] = nil
+        if let image {
+            cache.setObject(image, forKey: key, cost: image.bytesPerRow * image.height)
+        }
         return image
     }
 
