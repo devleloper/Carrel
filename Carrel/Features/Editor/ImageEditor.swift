@@ -25,6 +25,11 @@ final class ImageEditor: NSObject {
     private var editMenu: UIEditMenuInteraction?
     private var feedback: UICanvasFeedbackGenerator?
     private var drag: Drag?
+    /// A finger that came down on the selected image and is still on the screen. While fingers draw with the lasso,
+    /// PencilKit starts a lasso path under it before the move begins, and the selection must survive that.
+    private weak var selectionTouch: UITouch?
+    /// The touches the move, pinch and turn gestures have taken, so that an edit can take them from PencilKit.
+    private let editTouches = NSHashTable<UITouch>.weakObjects()
 
     /// Handles and the image's edge can be touched this far around them, in points on screen.
     private let touchReach: CGFloat = 22
@@ -97,10 +102,22 @@ final class ImageEditor: NSObject {
         }
     }
 
+    /// Whether a finger is on the selected image, so a stroke or lasso path starting now belongs to moving it.
+    var isTouchingSelection: Bool {
+        guard let phase = selectionTouch?.phase else {
+            return false
+        }
+        return phase != .ended && phase != .cancelled
+    }
+
     /// Whether a gesture of the scroll view or of the page curl, which started on the selected image, should leave
-    /// the touch to the image instead of scrolling, zooming or turning the page.
+    /// the touch to the image instead of scrolling, zooming or turning the page. A drag with two fingers scrolls,
+    /// wherever it starts: it is the only way to scroll while fingers draw.
     func holdsSelection(_ gesture: UIGestureRecognizer) -> Bool {
         guard let view else {
+            return false
+        }
+        if let pan = gesture as? UIPanGestureRecognizer, pan !== self.pan, pan.numberOfTouches > 1 {
             return false
         }
         var start = gesture.location(in: view)
@@ -136,6 +153,8 @@ final class ImageEditor: NSObject {
                 return
             }
             place(image, on: page, center: target.point)
+            // When pages turn, the outline stays on screen after the page is made; the editor turns back to it.
+            session.scrollTarget = page.id
         }
     }
 
@@ -350,16 +369,19 @@ final class ImageEditor: NSObject {
                 by: drag.factor,
                 pageSize: drag.pageView.pageSize
             )
+            // An image that is only scaled keeps its turn, even one close to a quarter turn.
             let snapped = ImagePlacementGeometry.snapped(rotation: drag.start.rotation + drag.angle)
-            drag.rotation = snapped.rotation
+            drag.rotation = drag.angle == 0 ? drag.start.rotation : snapped.rotation
             noteSnap(snapped.didSnap && drag.angle != 0, of: &drag, at: gesture.location(in: view))
             show(drag)
         case .ended, .cancelled, .failed:
             // The edit ends when the last of the two gestures does.
-            guard drag?.kind == .transform, !isActive(pinch), !isActive(rotation) else {
+            guard let drag, drag.kind == .transform, !isActive(pinch), !isActive(rotation) else {
                 return
             }
-            if gesture.state == .ended {
+            // Two fingers that hardly spread or turned were scrolling, not editing; that leaves no step to undo.
+            let isNegligible = abs(drag.factor - 1) < 0.03 && drag.rotation == drag.start.rotation
+            if gesture.state == .ended, !isNegligible {
                 endDrag()
             } else {
                 cancelDrag()
@@ -379,8 +401,7 @@ final class ImageEditor: NSObject {
             return
         }
         editMenu?.dismissMenu()
-        // With the lasso and fingers drawing, the finger has started a lasso path too; the image takes the touch.
-        canvases.cancelToolUse()
+        takeTouchesFromCanvases()
         drag = Drag(
             kind: kind ?? target.kind,
             selection: selection,
@@ -420,9 +441,34 @@ final class ImageEditor: NSObject {
     }
 }
 
+extension ImageEditor {
+    /// With the lasso and fingers drawing, a finger that moves an image has started a lasso path too. Resetting
+    /// PencilKit's gestures takes the touch from them, so the path is dropped and the image follows the finger alone.
+    fileprivate func takeTouchesFromCanvases() {
+        for touch in editTouches.allObjects {
+            for recognizer in touch.gestureRecognizers ?? [] where Self.isInCanvas(recognizer.view) {
+                recognizer.isEnabled = false
+                recognizer.isEnabled = true
+            }
+        }
+        editTouches.removeAllObjects()
+    }
+
+    fileprivate static func isInCanvas(_ view: UIView?) -> Bool {
+        var view = view
+        while let current = view {
+            if current is PageCanvasView {
+                return true
+            }
+            view = current.superview
+        }
+        return false
+    }
+}
+
 extension ImageEditor: UIGestureRecognizerDelegate {
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-        guard let view, isEditingAllowed, !canvases.isDrawing else {
+        guard let view, isEditingAllowed, !canvases.isDrawing || isTouchingSelection else {
             return false
         }
         let point = touch.location(in: view)
@@ -434,10 +480,19 @@ extension ImageEditor: UIGestureRecognizerDelegate {
             return hitsImage || session.selectedImage != nil
         }
         if gestureRecognizer === pan {
-            return selectedTarget(at: point, reach: touchReach * 2) != nil
+            guard selectedTarget(at: point, reach: touchReach * 2) != nil else {
+                return false
+            }
+            selectionTouch = touch
+            editTouches.add(touch)
+            return true
         }
         // The second finger of a pinch may land beside a small image; where the two fingers meet decides.
-        return session.selectedImage != nil && page(at: point)?.pageView.page?.id == session.selectedImage?.pageID
+        guard session.selectedImage != nil, page(at: point)?.pageView.page?.id == session.selectedImage?.pageID else {
+            return false
+        }
+        editTouches.add(touch)
+        return true
     }
 
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
@@ -452,8 +507,21 @@ extension ImageEditor: UIGestureRecognizerDelegate {
         if pair.contains(ObjectIdentifier(gestureRecognizer)), pair.contains(ObjectIdentifier(other)) {
             return true
         }
-        // The lasso's own gesture starts with the same finger; a tap ends before it has drawn anything.
-        return gestureRecognizer === tap && other.view is PageCanvasView
+        // While fingers draw with the lasso, PencilKit's gestures start with the same finger: the lasso's own lies in
+        // a view inside the canvas. A tap ends before they have drawn anything, and a move or pinch on the selection
+        // takes the touch from them as it begins.
+        return Self.isInCanvas(other.view)
+    }
+
+    /// A single tap on an image waits for the double tap that zooms, so a double tap zooms without selecting.
+    func gestureRecognizer(
+        _ gestureRecognizer: UIGestureRecognizer,
+        shouldRequireFailureOf other: UIGestureRecognizer
+    ) -> Bool {
+        guard gestureRecognizer === tap, let doubleTap = other as? UITapGestureRecognizer else {
+            return false
+        }
+        return doubleTap.numberOfTapsRequired == 2 && doubleTap.isEnabled && doubleTap.view is PageStackView
     }
 }
 

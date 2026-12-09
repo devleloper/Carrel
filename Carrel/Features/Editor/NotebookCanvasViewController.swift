@@ -134,7 +134,8 @@ final class NotebookCanvasViewController: UIViewController, WritingSurface {
 
     /// Writing on the page leaves the image that was selected.
     private func drawingDidChange() {
-        if canvases.isDrawing {
+        // A lasso path a finger starts on the selected image is the start of moving it.
+        if canvases.isDrawing, !imageEditor.isTouchingSelection {
             session.select(nil)
         }
     }

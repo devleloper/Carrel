@@ -10,7 +10,7 @@ struct InsertMenu: View {
     @State private var photo: PhotosPickerItem?
     @State private var isImportingFile = false
     @State private var isTakingPhoto = false
-    @State private var canPaste = UIPasteboard.general.hasImages
+    @State private var canPaste = false
 
     var body: some View {
         Menu {
@@ -41,7 +41,11 @@ struct InsertMenu: View {
                 .ignoresSafeArea()
         }
         // Whether the pasteboard holds an image is read without asking for permission; its contents are read only
-        // when the user chooses Paste.
+        // when the user chooses Paste. Unlike ⌘V, this button is the app's own, so for an image copied in another app
+        // the system asks once whether Carrel may paste.
+        .task {
+            canPaste = UIPasteboard.general.hasImages
+        }
         .onReceive(NotificationCenter.default.publisher(for: UIPasteboard.changedNotification)) { _ in
             canPaste = UIPasteboard.general.hasImages
         }

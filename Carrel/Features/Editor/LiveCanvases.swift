@@ -85,15 +85,6 @@ final class LiveCanvases {
         pageView.detachCanvas(leaving: image)
     }
 
-    /// Ends the stroke or lasso path a finger has started, without keeping it, when the touch turns out to be for
-    /// something else, such as moving an image.
-    func cancelToolUse() {
-        for canvas in canvases where canvas.drawingGestureRecognizer.state != .possible {
-            canvas.drawingGestureRecognizer.isEnabled = false
-            canvas.drawingGestureRecognizer.isEnabled = true
-        }
-    }
-
     func apply(tool: any PKTool, isRulerActive: Bool) {
         for canvas in canvases {
             canvas.tool = tool

@@ -173,7 +173,8 @@ final class PageTurningViewController: UIViewController, WritingSurface {
     /// Swipes stay off while a stroke is in progress, and writing on the page leaves the image that was selected.
     private func drawingDidChange() {
         updateSwipes()
-        if canvases.isDrawing {
+        // A lasso path a finger starts on the selected image is the start of moving it.
+        if canvases.isDrawing, !imageEditor.isTouchingSelection {
             session.select(nil)
         }
     }
@@ -335,6 +336,8 @@ final class PageTurningViewController: UIViewController, WritingSurface {
         controller.stackView.scrollToTop()
         canvases.attach(to: controller.pageView)
         controller.pageView.imagesView.keepsImages = true
+        // A page turned to for an image placed from the outline shows that image selected straight away.
+        imageEditor.show(session.selectedImage, on: [controller.pageView])
     }
 
     private func show(_ slot: Slot, direction: UIPageViewController.NavigationDirection, animated: Bool) {

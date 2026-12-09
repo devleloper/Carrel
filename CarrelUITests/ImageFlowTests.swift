@@ -50,6 +50,71 @@ final class ImageFlowTests: XCTestCase {
         XCTAssertTrue(wait(for: page, toShowImages: 1), "The image should still be on the page")
     }
 
+    /// When pages turn, an image pasted on the outline of the next page makes that outline a page, which stays in
+    /// view with the image on it.
+    @MainActor
+    func testAnImagePastedOnTheNextPageOutlineMakesAPage() throws {
+        let app = XCUIApplication.launchedForUITesting(arguments: ["-ui-testing-pasteboard-image"])
+        app.createNotebook(titled: "Geology")
+        let window = app.windows.firstMatch
+        XCTAssertTrue(app.otherElements["Page 1 of 1"].waitForExistence(timeout: 5), "A new notebook should turn pages")
+        window.coordinate(withNormalizedOffset: CGVector(dx: 0.995, dy: 0.55))
+            .press(
+                forDuration: 0.05,
+                thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.5)),
+                withVelocity: .fast,
+                thenHoldForDuration: 0
+            )
+        XCTAssertTrue(app.otherElements["New Page"].waitForExistence(timeout: 5), "The swipe should turn to a new page")
+
+        app.buttons["insertMenu"].firstMatch.tap()
+        let paste = app.buttons["Paste"]
+        XCTAssertTrue(paste.waitForExistence(timeout: 5))
+        XCTAssertTrue(wait(for: paste, toBeEnabled: true))
+        paste.tap()
+
+        let page = app.otherElements["Page 2 of 2"]
+        XCTAssertTrue(page.waitForExistence(timeout: 10), "The outline should become the second page, in view")
+        XCTAssertTrue(wait(for: page, toShowImages: 1), "The image should be on the new page")
+        XCTAssertTrue(wait(for: app.staticTexts["saveStatus"], toEndWith: "Saved"))
+    }
+
+    /// While fingers draw, a finger on the selected image with the lasso moves the image instead of drawing a lasso
+    /// path. In a notebook that scrolls, each image is an element of its own, so its frame shows where it is.
+    @MainActor
+    func testTheLassoMovesTheSelectedImage() throws {
+        let app = XCUIApplication.launchedForUITesting(arguments: ["-ui-testing-pasteboard-image"])
+        app.createNotebook(titled: "Zoology")
+        app.buttons["More"].firstMatch.tap()
+        let verticalScroll = app.buttons["Vertical Scroll"]
+        XCTAssertTrue(verticalScroll.waitForExistence(timeout: 5))
+        verticalScroll.tap()
+        XCTAssertTrue(app.scrollViews["pages"].waitForExistence(timeout: 5))
+
+        app.buttons["insertMenu"].firstMatch.tap()
+        let paste = app.buttons["Paste"]
+        XCTAssertTrue(paste.waitForExistence(timeout: 5))
+        XCTAssertTrue(wait(for: paste, toBeEnabled: true))
+        paste.tap()
+        let image = app.images["pageImage"].firstMatch
+        XCTAssertTrue(image.waitForExistence(timeout: 10), "Paste should put the image on the page")
+        XCTAssertTrue(wait(for: app.staticTexts["saveStatus"], toEndWith: "Saved"))
+        let before = image.frame
+
+        app.buttons["Lasso"].firstMatch.tap()
+        let start = image.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 150, dy: 0)))
+
+        let moved = NSPredicate { _, _ in image.frame.midX > before.midX + 100 }
+        let expectation = XCTNSPredicateExpectation(predicate: moved, object: nil)
+        XCTAssertEqual(
+            XCTWaiter().wait(for: [expectation], timeout: 10),
+            .completed,
+            "The image should follow the finger"
+        )
+        XCTAssertEqual(image.frame.size.width, before.size.width, accuracy: 1, "Moving should not scale the image")
+    }
+
     /// Waits until the page tells VoiceOver how many images it holds: "1 image", or nothing for none.
     @MainActor
     private func wait(for page: XCUIElement, toShowImages count: Int, timeout: TimeInterval = 10) -> Bool {
