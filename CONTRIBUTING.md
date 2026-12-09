@@ -71,7 +71,8 @@ Apple frameworks. The app target uses `MainActor` default isolation; the package
 - Lint, package tests, unit tests and UI tests pass, without compiler warnings: CI treats them as errors.
 - Nothing can lose writing: think through a crash at every await between a change and the disk.
 - VoiceOver labels exist for new controls; Dynamic Type and Reduce Motion are respected.
-- Editor changes are checked on a real iPad with Apple Pencil.
+- Editor changes are checked on a real iPad with Apple Pencil; [docs/device-checklist.md](docs/device-checklist.md)
+  lists what to look at before a release.
 
 ## Licensing of contributions
 
