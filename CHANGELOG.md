@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-09
+
 ### Added
 
 - Library with folders, favorites, search by title and a Trash that keeps notebooks and pages for 30 days.
@@ -63,3 +65,6 @@ All notable changes to this project are documented here. The format follows
   button, is dark instead of hard-to-read white.
 - On the dark desk every page casts the desk's dark shadow whatever its paper, and Night paper gets a stronger edge,
   so it reads as a sheet on the lighter desk rather than a hole in it.
+
+[Unreleased]: https://github.com/devleloper/Carrel/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/devleloper/Carrel/releases/tag/v0.1.0
