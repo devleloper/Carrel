@@ -259,16 +259,24 @@ public actor NotebookStore {
         return FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) ? url : nil
     }
 
-    /// Places an imported image on a page, on top of its other images. The asset must be on disk, so the manifest
-    /// never references a file that is not there.
-    public func addImagePlacement(_ placement: ImagePlacement, toPage pageID: Page.ID, now: Date = .now) throws {
+    /// Places an imported image on a page, on top of its other images or, for an image put back after it was
+    /// removed, at `index` in their stack. The asset must be on disk, so the manifest never references a file that is
+    /// not there.
+    public func addImagePlacement(
+        _ placement: ImagePlacement,
+        toPage pageID: Page.ID,
+        at index: Int? = nil,
+        now: Date = .now
+    ) throws {
         guard imageURL(for: placement.assetID) != nil else {
             throw NotebookStoreError.assetMissing
         }
         try editImagePlacements(onPage: pageID, now: now) { placements in
-            if !placements.contains(where: { $0.id == placement.id }) {
-                placements.append(placement)
+            guard !placements.contains(where: { $0.id == placement.id }) else {
+                return
             }
+            let position = min(max(index ?? placements.count, 0), placements.count)
+            placements.insert(placement, at: position)
         }
     }
 

@@ -34,6 +34,31 @@ struct ImagePlacementTests {
         #expect(try await page(of: fixture).imagePlacements.map(\.id) == [first.id, second.id])
     }
 
+    @Test func anImagePutBackKeepsItsPlaceInTheStack() async throws {
+        let fixture = try NotebookFixture()
+        defer { fixture.remove() }
+        let first = try await fixture.store.placeTestImage(on: fixture.pageID)
+        let second = try await fixture.store.placeTestImage(width: 320, height: 240, on: fixture.pageID)
+        try await fixture.store.removeImagePlacement(first.id, fromPage: fixture.pageID)
+
+        try await fixture.store.addImagePlacement(first, toPage: fixture.pageID, at: 0)
+        try await fixture.store.addImagePlacement(first, toPage: fixture.pageID, at: 1)
+
+        #expect(try await page(of: fixture).imagePlacements.map(\.id) == [first.id, second.id])
+    }
+
+    @Test func anIndexPastTheStackPlacesTheImageOnTop() async throws {
+        let fixture = try NotebookFixture()
+        defer { fixture.remove() }
+        let first = try await fixture.store.placeTestImage(on: fixture.pageID)
+        let image = try await fixture.store.importImage(TestImage.png(width: 320, height: 240))
+        let second = ImagePlacement(assetID: image.assetID, frame: Self.frame)
+
+        try await fixture.store.addImagePlacement(second, toPage: fixture.pageID, at: 7)
+
+        #expect(try await page(of: fixture).imagePlacements.map(\.id) == [first.id, second.id])
+    }
+
     @Test func aPlacementNeedsItsAssetOnDisk() async throws {
         let fixture = try NotebookFixture()
         defer { fixture.remove() }
