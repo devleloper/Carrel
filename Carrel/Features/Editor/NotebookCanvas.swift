@@ -34,7 +34,8 @@ struct NotebookCanvas<Surface: WritingSurface>: UIViewControllerRepresentable {
     }
 
     /// Switching between turning and scrolling replaces the surface. Its canvases go with their undo history, which
-    /// could otherwise act on canvases that no longer show a page; their drawings are already in the session.
+    /// could otherwise act on canvases that no longer show a page; their drawings are already in the session, and
+    /// strokes on the next-page outline get one more try at becoming a page.
     static func dismantleUIViewController(_ controller: Surface, coordinator: ()) {
         controller.discardCanvases()
     }

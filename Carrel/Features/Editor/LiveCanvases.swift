@@ -13,7 +13,7 @@ final class LiveCanvases {
     private(set) var lastStrokePoint: CGPoint?
     /// Whether a tool is on a page right now, from the first point of a stroke to its last.
     private(set) var isDrawing = false
-    /// Called when `isDrawing` changes.
+    /// Lets the page-turning surface turn its swipes off while a stroke is in progress.
     var onDrawingChange: (() -> Void)?
     /// Follows Settings › Apple Pencil › Only Draw with Apple Pencil, read again when the scene becomes active.
     private(set) var fingersDraw = !UIPencilInteraction.prefersPencilOnlyDrawing
@@ -67,9 +67,15 @@ final class LiveCanvases {
     }
 
     /// Replaces the page's canvas with an image of its ink and forgets the canvas's undo history.
+    ///
+    /// Strokes on the next-page outline whose page could not be created live only in its canvas, so the page is
+    /// tried once more before the canvas goes; the task keeps the canvas until the strokes reach the session.
     func discard(of pageView: PageView, displayScale: CGFloat) {
         guard let canvas = pageView.canvas else {
             return
+        }
+        if canvas.holdsInkWithoutPage {
+            createPage(from: canvas)
         }
         let image = pageView.page.flatMap { session.inkImage(for: $0, scale: pageView.scale * displayScale) }
         canvas.delegate = nil
