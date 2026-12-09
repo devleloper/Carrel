@@ -1,6 +1,8 @@
+import NotebookData
 import NotebookDomain
 import PencilKit
 import UIKit
+import UniformTypeIdentifiers
 
 /// The writing surface of a notebook that turns pages: one page at a time, turned with a page curl that follows the
 /// finger, as in a book.
@@ -51,6 +53,7 @@ final class PageTurningViewController: UIViewController, WritingSurface {
 
     private lazy var canvases = LiveCanvases(session: session, palette: palette, coordinateSpace: view)
     private lazy var undoGestures = UndoGestures(session: session)
+    private lazy var imageEditor = ImageEditor(session: session, palette: palette, canvases: canvases)
     private lazy var pencilHandler = PencilInteractionHandler(palette: palette) { [weak self] hoverLocation in
         self?.onShowPalette?(hoverLocation ?? self?.canvases.lastStrokePoint)
     }
@@ -96,8 +99,16 @@ final class PageTurningViewController: UIViewController, WritingSurface {
         }
         undoGestures.install(on: view)
         canvases.onDrawingChange = { [weak self] in
-            self?.updateSwipes()
+            self?.drawingDidChange()
         }
+        imageEditor.stack = { [weak self] in
+            self?.currentController?.stackView
+        }
+        imageEditor.onSelect = { [weak self] in
+            self?.becomeFirstResponder()
+        }
+        imageEditor.install(on: view)
+        pasteConfiguration = UIPasteConfiguration(acceptableTypeIdentifiers: [UTType.image.identifier])
 
         let pencilInteraction = UIPencilInteraction()
         pencilInteraction.delegate = pencilHandler
@@ -125,10 +136,45 @@ final class PageTurningViewController: UIViewController, WritingSurface {
         edgeZones[1].frame = CGRect(x: view.bounds.width - width, y: 0, width: width, height: view.bounds.height)
     }
 
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        // Paste from the keyboard and the Edit menu reaches the surface through the responder chain.
+        becomeFirstResponder()
+    }
+
     override func didReceiveMemoryWarning() {
         super.didReceiveMemoryWarning()
         for (slot, controller) in controllers where slot != currentController?.slot {
             controller.pageView.releaseInkImage()
+            controller.pageView.imagesView.keepsImages = false
+        }
+        session.releaseDecodedImages()
+    }
+
+    // MARK: Editing images
+
+    override var canBecomeFirstResponder: Bool {
+        true
+    }
+
+    override func paste(itemProviders: [NSItemProvider]) {
+        imageEditor.paste(itemProviders)
+    }
+
+    func show(selectedImage: ImageSelection?) {
+        imageEditor.show(selectedImage, on: controllers.values.map(\.pageView))
+    }
+
+    func place(_ image: ImportedImage) {
+        imageEditor.placeInView(image)
+        becomeFirstResponder()
+    }
+
+    /// Swipes stay off while a stroke is in progress, and writing on the page leaves the image that was selected.
+    private func drawingDidChange() {
+        updateSwipes()
+        if canvases.isDrawing {
+            session.select(nil)
         }
     }
 
@@ -218,15 +264,25 @@ final class PageTurningViewController: UIViewController, WritingSurface {
             return controller
         }
         let controller = SinglePageViewController(slot: slot)
+        imageEditor.prepare(controller.pageView)
         let stack = controller.stackView
         stack.topBarHeight = topBarHeight
         stack.fingersDraw = canvases.fingersDraw
         // A sideways drag at fit width turns the page; the stack's own pan keeps only the drags up and down.
         stack.yieldsPan = { [weak self] pan in
-            guard let self, !self.canvases.fingersDraw, self.swipePolicy.allowsSwipes else {
+            guard let self else {
+                return false
+            }
+            if self.imageEditor.holdsSelection(pan) {
+                return true
+            }
+            guard !self.canvases.fingersDraw, self.swipePolicy.allowsSwipes else {
                 return false
             }
             return PageTurnPolicy.isTurn(translation: pan.translation(in: self.view))
+        }
+        stack.yieldsPinch = { [weak self] pinch in
+            self?.imageEditor.holdsSelection(pinch) == true
         }
         stack.onZoomChange = { [weak self] in
             self?.updateSwipes()
@@ -278,6 +334,7 @@ final class PageTurningViewController: UIViewController, WritingSurface {
         }
         controller.stackView.scrollToTop()
         canvases.attach(to: controller.pageView)
+        controller.pageView.imagesView.keepsImages = true
     }
 
     private func show(_ slot: Slot, direction: UIPageViewController.NavigationDirection, animated: Bool) {
@@ -337,6 +394,7 @@ final class PageTurningViewController: UIViewController, WritingSurface {
         for (slot, cached) in controllers
         where !live.contains(slot) && cached.pageView.canvas?.holdsInkWithoutPage != true {
             canvases.discard(of: cached.pageView, displayScale: traitCollection.displayScale)
+            cached.pageView.imagesView.keepsImages = false
             if !recentSlots.contains(slot) {
                 controllers[slot] = nil
             }
@@ -419,7 +477,11 @@ final class PageTurningViewController: UIViewController, WritingSurface {
                 return false
             }
             let translation = pan.translation(in: self.view)
-            guard self.swipePolicy.allowsSwipes, PageTurnPolicy.isTurn(translation: translation) else {
+            guard
+                self.swipePolicy.allowsSwipes,
+                PageTurnPolicy.isTurn(translation: translation),
+                !self.imageEditor.holdsSelection(pan)
+            else {
                 return false
             }
             // The page curl raises an exception when a turn starts toward a page its data source does not have.

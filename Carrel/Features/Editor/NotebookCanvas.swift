@@ -17,6 +17,7 @@ struct NotebookCanvas<Surface: WritingSurface>: UIViewControllerRepresentable {
     func updateUIViewController(_ controller: Surface, context: Context) {
         controller.topBarHeight = topBarHeight
         controller.show(session.pages)
+        controller.show(selectedImage: session.selectedImage)
         controller.apply(tool: palette.currentTool, isRulerActive: palette.isRulerActive)
         // State must not change while SwiftUI is updating views, so each request is cleared right after.
         if let command = session.zoomCommand {
@@ -30,6 +31,10 @@ struct NotebookCanvas<Surface: WritingSurface>: UIViewControllerRepresentable {
         if let target = session.scrollTarget {
             controller.show(page: target)
             Task { session.scrollTarget = nil }
+        }
+        if let image = session.imageToPlace {
+            controller.place(image)
+            Task { session.imageToPlace = nil }
         }
     }
 

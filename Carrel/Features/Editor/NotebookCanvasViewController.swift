@@ -1,6 +1,8 @@
+import NotebookData
 import NotebookDomain
 import PencilKit
 import UIKit
+import UniformTypeIdentifiers
 
 /// The writing surface of a notebook that scrolls: pages stacked vertically in a zoomable scroll view.
 ///
@@ -29,6 +31,7 @@ final class NotebookCanvasViewController: UIViewController, WritingSurface {
 
     private lazy var canvases = LiveCanvases(session: session, palette: palette, coordinateSpace: view)
     private lazy var undoGestures = UndoGestures(session: session)
+    private lazy var imageEditor = ImageEditor(session: session, palette: palette, canvases: canvases)
     private lazy var pencilHandler = PencilInteractionHandler(palette: palette) { [weak self] hoverLocation in
         self?.showPalette(near: hoverLocation)
     }
@@ -63,6 +66,24 @@ final class NotebookCanvasViewController: UIViewController, WritingSurface {
         view.addSubview(stackView)
         undoGestures.install(on: stackView)
 
+        imageEditor.stack = { [weak self] in
+            self?.stackView
+        }
+        imageEditor.onSelect = { [weak self] in
+            self?.becomeFirstResponder()
+        }
+        imageEditor.install(on: view)
+        stackView.yieldsPan = { [weak self] pan in
+            self?.imageEditor.holdsSelection(pan) == true
+        }
+        stackView.yieldsPinch = { [weak self] pinch in
+            self?.imageEditor.holdsSelection(pinch) == true
+        }
+        canvases.onDrawingChange = { [weak self] in
+            self?.drawingDidChange()
+        }
+        pasteConfiguration = UIPasteConfiguration(acceptableTypeIdentifiers: [UTType.image.identifier])
+
         let pencilInteraction = UIPencilInteraction()
         pencilInteraction.delegate = pencilHandler
         view.addInteraction(pencilInteraction)
@@ -80,9 +101,42 @@ final class NotebookCanvasViewController: UIViewController, WritingSurface {
         scrollToInitialPage()
     }
 
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        // Paste from the keyboard and the Edit menu reaches the surface through the responder chain.
+        becomeFirstResponder()
+    }
+
     override func didReceiveMemoryWarning() {
         super.didReceiveMemoryWarning()
         pageViews.forEach { $0.releaseInkImage() }
+        session.releaseDecodedImages()
+    }
+
+    // MARK: Editing images
+
+    override var canBecomeFirstResponder: Bool {
+        true
+    }
+
+    override func paste(itemProviders: [NSItemProvider]) {
+        imageEditor.paste(itemProviders)
+    }
+
+    func show(selectedImage: ImageSelection?) {
+        imageEditor.show(selectedImage, on: pageViews)
+    }
+
+    func place(_ image: ImportedImage) {
+        imageEditor.placeInView(image)
+        becomeFirstResponder()
+    }
+
+    /// Writing on the page leaves the image that was selected.
+    private func drawingDidChange() {
+        if canvases.isDrawing {
+            session.select(nil)
+        }
     }
 
     // MARK: Updates from SwiftUI
@@ -105,7 +159,7 @@ final class NotebookCanvasViewController: UIViewController, WritingSurface {
 
         var updated: [PageView] = []
         for page in pages {
-            let pageView = existing.removeValue(forKey: page.id) ?? PageView()
+            let pageView = existing.removeValue(forKey: page.id) ?? makePageView()
             let wasOutline = pageView.page == nil
             pageView.page = page
             if wasOutline {
@@ -118,7 +172,7 @@ final class NotebookCanvasViewController: UIViewController, WritingSurface {
             removed.removeFromSuperview()
         }
 
-        let outlineView = outline ?? PageView()
+        let outlineView = outline ?? makePageView()
         outlineView.page = nil
         outlineView.outlinePaper = pages.last?.paper ?? session.notebook.defaultPaper
         outlineView.outlineSize = pages.last?.size ?? session.notebook.defaultPageSize
@@ -126,6 +180,12 @@ final class NotebookCanvasViewController: UIViewController, WritingSurface {
 
         pageViews = updated
         stackView.setPageViews(updated)
+    }
+
+    private func makePageView() -> PageView {
+        let pageView = PageView()
+        imageEditor.prepare(pageView)
+        return pageView
     }
 
     func apply(tool: any PKTool, isRulerActive: Bool) {
@@ -186,7 +246,12 @@ final class NotebookCanvasViewController: UIViewController, WritingSurface {
         }
         let visible = stackView.visibleDocumentRect
         let live = Set(layout.pagesNear(visible, limit: maximumLiveCanvases))
+        // Images are decoded a little further out than canvases are made, so they are there when a page scrolls in.
+        let withImages = Set(
+            layout.pagesNear(visible.insetBy(dx: 0, dy: -visible.height / 2), limit: maximumLiveCanvases * 2)
+        )
         for (index, pageView) in pageViews.enumerated() {
+            pageView.imagesView.keepsImages = withImages.contains(index)
             if live.contains(index) {
                 canvases.attach(to: pageView)
             } else if let canvas = pageView.canvas, !canvas.holdsInkWithoutPage {

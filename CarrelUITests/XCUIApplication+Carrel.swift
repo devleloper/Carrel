@@ -1,11 +1,12 @@
 import XCTest
 
 extension XCUIApplication {
-    /// Launches the app on an empty library with default settings, apart from the user's notebooks.
+    /// Launches the app on an empty library with default settings, apart from the user's notebooks. `arguments` turn
+    /// on what a test needs besides, such as an image on the pasteboard.
     @MainActor
-    static func launchedForUITesting() -> XCUIApplication {
+    static func launchedForUITesting(arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-ui-testing"]
+        app.launchArguments = ["-ui-testing"] + arguments
         app.launch()
         return app
     }

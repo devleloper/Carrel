@@ -100,12 +100,17 @@ struct PageOverviewView: View {
 struct PageThumbnail: View {
     let session: EditorSession
     let page: Page
+    @State private var imageLayer: UIImage?
     @State private var inkImage: UIImage?
     @Environment(\.displayScale) private var displayScale
 
     var body: some View {
         ZStack {
             PaperPreview(paper: page.paper, size: page.size)
+            if let imageLayer {
+                Image(uiImage: imageLayer)
+                    .resizable()
+            }
             if let inkImage {
                 Image(uiImage: inkImage)
                     .resizable()
@@ -119,7 +124,9 @@ struct PageThumbnail: View {
         }
         .shadow(color: Theme.pageShadow.opacity(Theme.Elevation.page), radius: 4, y: 2)
         .task(id: page) {
-            inkImage = await session.thumbnail(for: page, scale: CGFloat(160 / page.size.width) * displayScale)
+            let scale = CGFloat(160 / page.size.width) * displayScale
+            imageLayer = await session.imageLayer(for: page, scale: scale)
+            inkImage = await session.thumbnail(for: page, scale: scale)
         }
     }
 }

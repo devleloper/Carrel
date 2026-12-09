@@ -23,15 +23,30 @@ final class PageCanvasView: PKCanvasView {
     }
 }
 
-/// One page slot in the editor: paper, a cached image of the ink, and a live canvas while the page is near
-/// the visible area.
+/// One page slot in the editor: paper, the page's images, a cached image of the ink, and a live canvas while the page
+/// is near the visible area.
 final class PageView: UIView {
     var page: Page? {
         didSet {
             if oldValue?.paper != page?.paper || oldValue?.size != page?.size {
                 paperDidChange()
             }
+            if oldValue?.imagePlacements != page?.imagePlacements {
+                imagesView.show(page?.imagePlacements ?? [])
+                updateSelection()
+                // Read where the page is one element, as when it turns: VoiceOver says "Page 2 of 5, 1 image".
+                let count = page?.imagePlacements.count ?? 0
+                accessibilityValue = count > 0 ? String(localized: "\(count) images") : nil
+            }
             updateOutline()
+        }
+    }
+    /// The image of this page that shows handles; `nil` for none.
+    var selectedPlacementID: ImagePlacement.ID? {
+        didSet {
+            if selectedPlacementID != oldValue {
+                updateSelection()
+            }
         }
     }
     /// Paper and size the next-page outline previews.
@@ -66,7 +81,9 @@ final class PageView: UIView {
     /// Points on screen per point of page.
     private(set) var scale: CGFloat = 1
     private let paperView = PaperView()
+    let imagesView = PageImagesView()
     private let inkImageView = UIImageView()
+    private let selectionView = ImageSelectionView()
     private let unavailableLabel = UILabel()
     private let outlineLayer = CAShapeLayer()
 
@@ -82,6 +99,7 @@ final class PageView: UIView {
         super.init(frame: frame)
         paperView.owner = self
         addSubview(paperView)
+        addSubview(imagesView)
         inkImageView.contentMode = .scaleToFill
         addSubview(inkImageView)
         unavailableLabel.font = .preferredFont(forTextStyle: .footnote)
@@ -90,6 +108,8 @@ final class PageView: UIView {
         unavailableLabel.numberOfLines = 0
         unavailableLabel.isHidden = true
         addSubview(unavailableLabel)
+
+        addSubview(selectionView)
 
         outlineLayer.fillColor = nil
         outlineLayer.lineDashPattern = [6, 6]
@@ -110,6 +130,7 @@ final class PageView: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         paperView.frame = bounds
+        layOutImages()
         inkImageView.frame = bounds
         unavailableLabel.frame = bounds.insetBy(dx: 32, dy: 32)
         canvas?.frame = bounds
@@ -122,6 +143,46 @@ final class PageView: UIView {
     func apply(scale: CGFloat) {
         self.scale = scale
         canvas?.fit(pageSize, scale: scale)
+        layOutImages()
+        updateSelection()
+    }
+
+    /// Shows an image where a gesture in progress has it, with its handles, before the edit is saved.
+    func previewImage(_ placementID: ImagePlacement.ID, frame: PageRect, rotation: Double) {
+        imagesView.preview(placementID, frame: frame, rotation: rotation)
+        if placementID == selectedPlacementID {
+            showSelection(frame: frame, rotation: rotation)
+        }
+    }
+
+    /// Puts an image back where its page has it, after a gesture was cancelled.
+    func endImagePreview() {
+        imagesView.show(page?.imagePlacements ?? [])
+        updateSelection()
+    }
+
+    /// The images are laid out in page points and scaled with the page, like the canvas's drawing.
+    private func layOutImages() {
+        imagesView.transform = .identity
+        imagesView.bounds = CGRect(x: 0, y: 0, width: pageSize.width, height: pageSize.height)
+        imagesView.center = CGPoint(x: bounds.midX, y: bounds.midY)
+        imagesView.transform = CGAffineTransform(scaleX: scale, y: scale)
+        imagesView.pixelsPerPoint = scale * traitCollection.displayScale
+        selectionView.frame = bounds
+    }
+
+    private func updateSelection() {
+        let placement = page?.imagePlacements.first { $0.id == selectedPlacementID }
+        guard let placement else {
+            selectionView.show(corners: nil)
+            return
+        }
+        showSelection(frame: placement.frame, rotation: placement.rotation)
+    }
+
+    private func showSelection(frame: PageRect, rotation: Double) {
+        let corners = ImagePlacementGeometry.corners(of: frame, rotation: rotation)
+        selectionView.show(corners: corners.map { CGPoint(x: $0.x * scale, y: $0.y * scale) })
     }
 
     func attach(_ canvas: PageCanvasView) {
@@ -129,6 +190,8 @@ final class PageView: UIView {
         canvas.frame = bounds
         canvas.fit(pageSize, scale: scale)
         addSubview(canvas)
+        // The handles stay above the ink.
+        bringSubviewToFront(selectionView)
         inkImageView.isHidden = true
     }
 

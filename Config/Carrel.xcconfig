@@ -10,6 +10,7 @@ INFOPLIST_FILE = Config/Carrel-Info.plist
 INFOPLIST_KEY_CFBundleDisplayName = Carrel
 INFOPLIST_KEY_LSApplicationCategoryType = public.app-category.productivity
 INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES
+INFOPLIST_KEY_NSCameraUsageDescription = Carrel uses the camera to take photos you place on a page.
 INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
 
 // The Icon Composer document Carrel/Resources/Brand/AppIcon.icon; the folder group adds it to the target.

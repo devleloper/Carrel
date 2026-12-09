@@ -1,3 +1,4 @@
+import NotebookData
 import NotebookDomain
 import PencilKit
 import UIKit
@@ -21,4 +22,8 @@ protocol WritingSurface: UIViewController {
     func show(page pageID: Page.ID)
     /// Gives up every live canvas, with its undo history, before the surface goes away.
     func discardCanvases()
+    /// Shows the selected image with handles, and none on the other pages.
+    func show(selectedImage: ImageSelection?)
+    /// Places an imported image in the middle of what is in view, selected.
+    func place(_ image: ImportedImage)
 }

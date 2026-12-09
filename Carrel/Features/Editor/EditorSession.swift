@@ -41,9 +41,18 @@ final class EditorSession: Identifiable {
     var zoomCommand: PageStackLayout.ZoomCommand?
     /// Set by the View menu; the canvas turns or scrolls to the page and clears it.
     var pageTurn: PageTurn?
+    /// Set once an image from the Insert menu is stored; the canvas places it in the middle of what is in view and
+    /// clears it.
+    var imageToPlace: ImportedImage?
+    /// The image with handles around it, which a finger moves and Delete removes.
+    private(set) var selectedImage: ImageSelection?
 
     private let store: NotebookStore
     private let drawings: DrawingCache
+    private let decodedImages = DecodedImages()
+    /// Image edits are shown at once and written one after another, in the order they were made.
+    @ObservationIgnored private var imageWrites: Task<Void, Never>?
+    @ObservationIgnored private var pendingImageWrites = 0
 
     private init(store: NotebookStore, manifest: NotebookManifest, autosavePolicy: AutosavePolicy) {
         let drawings = DrawingCache()
@@ -128,16 +137,41 @@ final class EditorSession: Identifiable {
         return drawings.image(for: page, scale: scale)
     }
 
+    /// The images of a page on a transparent background, to lie between its paper and its ink in a thumbnail.
+    /// `scale` is pixels per page point.
+    func imageLayer(for page: Page, scale: CGFloat) async -> UIImage? {
+        guard !page.imagePlacements.isEmpty else {
+            return nil
+        }
+        let images = await decodedImages(for: page.imagePlacements, scale: scale)
+        let size = CGSize(width: page.size.width, height: page.size.height)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = scale
+        format.opaque = false
+        return UIGraphicsImageRenderer(size: size, format: format).image { context in
+            PageImageRenderer.draw(
+                page.imagePlacements,
+                images: images,
+                pageSize: page.size,
+                in: CGRect(origin: .zero, size: size),
+                context: context.cgContext
+            )
+        }
+    }
+
     func dismissRecoveryNotice() {
         recoveryNotice = nil
     }
 
-    /// Read-only pages are exported with their paper only: their ink cannot be decoded on this system.
+    /// Read-only pages are exported with their paper and images only: their ink cannot be decoded on this system.
     func exportPDF() async throws -> URL {
+        await imageWrites?.value
         var contents: [PDFExporter.Content] = []
         for page in pages {
             let drawing = await ink(for: page.id).drawing
-            contents.append(PDFExporter.Content(page: page, drawing: drawing))
+            // Images are decoded at the resolution of the ink: sharp in print, small on disk.
+            let images = await decodedImages(for: page.imagePlacements, scale: PDFExporter.rasterScale)
+            contents.append(PDFExporter.Content(page: page, drawing: drawing, images: images))
         }
         return try PDFExporter.export(title: notebook.title, pages: contents)
     }
@@ -148,6 +182,168 @@ final class EditorSession: Identifiable {
         }
         drawings[pageID] = drawing
         return .editable(drawing)
+    }
+
+    // MARK: Images
+
+    /// Stores an image from Photos, Files, the camera, the pasteboard or a drop as an asset of the notebook, ready to
+    /// be placed. Returns `nil` and sets `errorMessage` when the image cannot be read or stored.
+    func importImage(_ imageData: Data) async -> ImportedImage? {
+        do {
+            return try await store.importImage(imageData)
+        } catch {
+            errorMessage = UserFacingError.message(for: error)
+            return nil
+        }
+    }
+
+    /// The asset decoded with its longer side at least `pixelSize`, or `nil` when its file is missing or damaged.
+    func image(of assetID: AssetID, pixelSize: CGFloat) async -> CGImage? {
+        guard let url = store.imageURL(for: assetID) else {
+            return nil
+        }
+        return await decodedImages.image(of: assetID, at: url, pixelSize: pixelSize)
+    }
+
+    func releaseDecodedImages() {
+        decodedImages.removeAll()
+    }
+
+    func placement(_ selection: ImageSelection) -> ImagePlacement? {
+        pages.first { $0.id == selection.pageID }?.imagePlacements.first { $0.id == selection.placementID }
+    }
+
+    func select(_ selection: ImageSelection?) {
+        guard selectedImage != selection else {
+            return
+        }
+        selectedImage = selection.flatMap { placement($0) == nil ? nil : $0 }
+    }
+
+    /// Puts an image on a page, on top of the others, and selects it.
+    func addImage(_ placement: ImagePlacement, to pageID: Page.ID) {
+        edit(.add(placement, index: nil), on: pageID, actionName: String(localized: "Insert Image"))
+    }
+
+    /// Moves, scales or turns an image, as one step of the undo history.
+    func setFrame(_ frame: PageRect, rotation: Double, of selection: ImageSelection) {
+        guard var placement = placement(selection), placement.frame != frame || placement.rotation != rotation else {
+            return
+        }
+        placement.frame = frame
+        placement.rotation = rotation
+        edit(.update(placement), on: selection.pageID, actionName: String(localized: "Move Image"))
+    }
+
+    func deleteSelectedImage() {
+        guard let selection = selectedImage else {
+            return
+        }
+        edit(.remove(selection.placementID), on: selection.pageID, actionName: String(localized: "Delete Image"))
+    }
+
+    /// Waits until every image edit made so far is on disk, or has failed.
+    func imageEditsSaved() async {
+        while let writes = imageWrites, pendingImageWrites > 0 {
+            await writes.value
+        }
+    }
+
+    private enum ImageEdit {
+        case add(ImagePlacement, index: Int?)
+        case update(ImagePlacement)
+        case remove(ImagePlacement.ID)
+    }
+
+    /// Shows an image edit at once, registers its inverse for undo, and saves it.
+    ///
+    /// The inverse is registered before anything is awaited: registered during an undo it lands on the redo stack,
+    /// and registered later it would count as a new edit and clear redo. Undo targets the session rather than a
+    /// canvas, so discarding a canvas when its page scrolls away keeps the history of the page's images.
+    private func edit(_ edit: ImageEdit, on pageID: Page.ID, actionName: String) {
+        guard let pageIndex = pages.firstIndex(where: { $0.id == pageID }) else {
+            return
+        }
+        var placements = pages[pageIndex].imagePlacements
+        let inverse: ImageEdit
+        let selection: ImageSelection?
+        switch edit {
+        case .add(let placement, let index):
+            guard !placements.contains(where: { $0.id == placement.id }) else {
+                return
+            }
+            placements.insert(placement, at: min(max(index ?? placements.count, 0), placements.count))
+            inverse = .remove(placement.id)
+            selection = ImageSelection(pageID: pageID, placementID: placement.id)
+        case .update(let placement):
+            guard let index = placements.firstIndex(where: { $0.id == placement.id }) else {
+                return
+            }
+            inverse = .update(placements[index])
+            placements[index] = placement
+            selection = ImageSelection(pageID: pageID, placementID: placement.id)
+        case .remove(let placementID):
+            guard let index = placements.firstIndex(where: { $0.id == placementID }) else {
+                return
+            }
+            inverse = .add(placements.remove(at: index), index: index)
+            selection = nil
+        }
+        pages[pageIndex].imagePlacements = placements
+        selectedImage = selection
+        undoManager.registerUndo(withTarget: self) { session in
+            session.edit(inverse, on: pageID, actionName: actionName)
+        }
+        undoManager.setActionName(actionName)
+        save(edit, on: pageID)
+    }
+
+    private func save(_ edit: ImageEdit, on pageID: Page.ID) {
+        pendingImageWrites += 1
+        let previous = imageWrites
+        imageWrites = Task {
+            await previous?.value
+            do {
+                switch edit {
+                case .add(let placement, let index):
+                    try await store.addImagePlacement(placement, toPage: pageID, at: index)
+                case .update(let placement):
+                    try await store.updateImagePlacement(
+                        placement.id,
+                        onPage: pageID,
+                        frame: placement.frame,
+                        rotation: placement.rotation
+                    )
+                case .remove(let placementID):
+                    try await store.removeImagePlacement(placementID, fromPage: pageID)
+                }
+            } catch {
+                errorMessage = UserFacingError.message(for: error)
+                // The history would replay edits on images that were never saved.
+                undoManager.removeAllActions(withTarget: self)
+                undoHistoryDidChange()
+            }
+            pendingImageWrites -= 1
+            let manifest = await store.manifest
+            // An edit made meanwhile is shown but not saved yet; the manifest would take it back until it is.
+            if pendingImageWrites == 0 {
+                apply(manifest)
+            }
+        }
+    }
+
+    /// Decodes the images the placements show, each asset once, at `scale` pixels per page point.
+    private func decodedImages(for placements: [ImagePlacement], scale: CGFloat) async -> [AssetID: CGImage] {
+        var longestSides: [AssetID: Double] = [:]
+        for placement in placements {
+            let side = max(placement.frame.width, placement.frame.height)
+            longestSides[placement.assetID] = max(longestSides[placement.assetID] ?? 0, side)
+        }
+        var images: [AssetID: CGImage] = [:]
+        for (assetID, side) in longestSides {
+            images[assetID] = await image(of: assetID, pixelSize: side * scale)
+        }
+        return images
     }
 
     // MARK: Pages
@@ -212,5 +408,8 @@ final class EditorSession: Identifiable {
         pages = manifest.activePages
         trashedPages = manifest.trashedPages
         currentPageIndex = min(currentPageIndex, max(pages.count - 1, 0))
+        if let selectedImage, placement(selectedImage) == nil {
+            self.selectedImage = nil
+        }
     }
 }

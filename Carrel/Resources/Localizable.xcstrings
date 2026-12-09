@@ -4,6 +4,28 @@
     "%lld" : {
 
     },
+    "%lld images" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld image"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld images"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld notebooks can't be opened. Their files were kept unchanged." : {
 
     },
@@ -47,6 +69,9 @@
 
     },
     "Burgundy Cloth" : {
+
+    },
+    "Camera" : {
 
     },
     "Cancel" : {
@@ -103,6 +128,9 @@
     "Delete Folder" : {
 
     },
+    "Delete Image" : {
+
+    },
     "Delete Permanently" : {
 
     },
@@ -145,6 +173,9 @@
     "Favorites" : {
 
     },
+    "Files" : {
+
+    },
     "Fine" : {
 
     },
@@ -178,10 +209,19 @@
     "Highlighter" : {
 
     },
+    "Image" : {
+
+    },
     "Ink" : {
 
     },
     "Ink Blue" : {
+
+    },
+    "Insert" : {
+
+    },
+    "Insert Image" : {
 
     },
     "Lasso" : {
@@ -221,6 +261,9 @@
 
     },
     "Move Earlier" : {
+
+    },
+    "Move Image" : {
 
     },
     "Move Later" : {
@@ -332,10 +375,16 @@
     "Paper for This Page" : {
 
     },
+    "Paste" : {
+
+    },
     "Pen %lld" : {
 
     },
     "Pencil" : {
+
+    },
+    "Photos" : {
 
     },
     "Pink" : {

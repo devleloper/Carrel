@@ -13,6 +13,8 @@ final class PageStackView: UIScrollView, UIScrollViewDelegate {
     var onZoomChange: (() -> Void)?
     /// Whether a drag of the scroll view's own pan should be left to another gesture, such as turning the page.
     var yieldsPan: ((UIPanGestureRecognizer) -> Bool)?
+    /// Whether a pinch should be left to another gesture, such as scaling the selected image, instead of zooming.
+    var yieldsPinch: ((UIPinchGestureRecognizer) -> Bool)?
 
     /// Height of the editor's top bar below the system safe area. Pages scroll under the bar, so it is an inset of
     /// the content rather than of the view.
@@ -164,6 +166,9 @@ final class PageStackView: UIScrollView, UIScrollViewDelegate {
 
     override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         if gestureRecognizer === panGestureRecognizer, yieldsPan?(panGestureRecognizer) == true {
+            return false
+        }
+        if let pinch = pinchGestureRecognizer, gestureRecognizer === pinch, yieldsPinch?(pinch) == true {
             return false
         }
         return super.gestureRecognizerShouldBegin(gestureRecognizer)

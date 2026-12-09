@@ -25,6 +25,9 @@ final class AppDependencies {
             await libraryModel.load()
         }
         self.toolPalette = ToolPaletteModel(defaults: defaults)
+        if isUITesting, arguments.contains(UITestingPasteboard.argument) {
+            UITestingPasteboard.putImage()
+        }
     }
 
     private static let libraryRoot = URL.applicationSupportDirectory.appending(

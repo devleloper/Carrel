@@ -2,12 +2,17 @@ import NotebookDomain
 import PencilKit
 import UIKit
 
-/// Exports a notebook as a PDF with paper and ink, one PDF page per notebook page.
+/// Exports a notebook as a PDF with paper, images and ink, one PDF page per notebook page.
 enum PDFExporter {
     struct Content {
         let page: Page
         let drawing: PKDrawing?
+        /// The images the page's placements show; one that could not be loaded is left out of the page.
+        var images: [AssetID: CGImage] = [:]
     }
+
+    /// Ink and images are rasterized at three times the page resolution: sharp in print, small on disk.
+    static let rasterScale: CGFloat = 3
 
     static func export(title: String, pages: [Content]) throws -> URL {
         let directory = FileManager.default.temporaryDirectory.appending(
@@ -30,9 +35,15 @@ enum PDFExporter {
                 let bounds = CGRect(x: 0, y: 0, width: size.width, height: size.height)
                 context.beginPage(withBounds: bounds, pageInfo: [:])
                 PaperRenderer.draw(content.page.paper, pageSize: size, in: bounds, context: context.cgContext)
+                PageImageRenderer.draw(
+                    content.page.imagePlacements,
+                    images: content.images,
+                    pageSize: size,
+                    in: bounds,
+                    context: context.cgContext
+                )
                 if let drawing = content.drawing, !drawing.strokes.isEmpty {
-                    // Ink is rasterized at three times the page resolution: sharp in print, small on disk.
-                    InkRenderer.image(of: drawing, on: content.page, scale: 3).draw(in: bounds)
+                    InkRenderer.image(of: drawing, on: content.page, scale: rasterScale).draw(in: bounds)
                 }
             }
         }

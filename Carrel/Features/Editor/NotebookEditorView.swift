@@ -33,6 +33,8 @@ struct NotebookEditorView: View {
                 onClose: close,
                 onShowOverview: { isShowingOverview = true },
                 onRename: {
+                    // The title field takes the Delete key, which deletes the selected image otherwise.
+                    session.select(nil)
                     titleDraft = session.notebook.title
                     isRenaming = true
                 },
@@ -170,6 +172,7 @@ private struct EditorTopBar: View {
                         .disabled(!session.canRedo)
                     Button("Pages", systemImage: "square.grid.2x2", action: onShowOverview)
                     PaperButton(session: session)
+                    InsertMenu(session: session)
                     moreMenu
                 }
                 .labelStyle(.iconOnly)
