@@ -23,6 +23,8 @@ A native iPadOS notebook for handwritten notes: a quiet, cozy place to write wit
   Apple Pencil Pro squeeze opens a palette at the pen tip.
 - **Turn pages or scroll.** New notebooks turn pages with a page curl that follows the finger; any notebook can
   scroll its pages in one vertical stream instead. Zoom from 50% to 400%.
+- **Add images.** Insert photos, files, camera shots or pasted images, then move, scale and turn them under the
+  ink.
 - **Choose the paper.** White, Cream, Linen and Night, blank, ruled, grid or dots, for a page or the whole notebook.
 - **Keep everything.** Autosave within seconds, recovery of damaged pages, automatic snapshots and a one-file backup
   of the whole library.

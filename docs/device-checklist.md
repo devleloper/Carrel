@@ -50,6 +50,19 @@ with the label `needs device`.
 - [ ] ⌘→ and ⌘← turn pages with a hardware keyboard in both modes.
 - [ ] With VoiceOver a three-finger swipe turns the page and reads its name; a second swipe turns again.
 
+## Images
+
+- [ ] Insert from Photos, Files and the camera; the camera asks for permission once, with the app's reason.
+- [ ] With Apple Pencil only: a finger taps an image to select it, moves it, scales it from a corner and with a
+  pinch, and turns it with two fingers; Apple Pencil writes over an image instead of moving it.
+- [ ] With drawing by finger on: with a pen a finger draws over an image; with the lasso a finger selects and moves
+  it, and no lasso path is left behind.
+- [ ] A turn snaps to quarter turns and a moved image to the middle of the page, with a click from Apple Pencil Pro
+  while it is held near the screen.
+- [ ] With a hardware keyboard, Delete removes the selected image and ⌘V pastes an image copied in another app;
+  Delete still erases text in the rename field.
+- [ ] A notebook with an image on each of 50 pages scrolls without stalls; memory stays flat while scrolling.
+
 ## Paper and theme
 
 - [ ] Ink on Night paper stays readable in every pen color, including black and dark blue.

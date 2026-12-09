@@ -5,6 +5,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Images on pages: the "+" in the editor's top bar inserts a photo from Photos, Files, the camera or the
+  pasteboard, ⌘V pastes one, and an image can be dropped onto a page. It appears selected in the middle of the page
+  in view.
+- A finger moves the selected image, scales it from a corner handle or with a pinch, and turns it with two fingers;
+  it snaps to quarter turns and to the middle of the page. Tap an image to select it, tap it again to delete it, or
+  press Delete. Every change to an image can be undone.
+- Images lie under the ink whether the notebook scrolls or turns pages, and in the page overview and exported PDFs.
+
 ## [0.1.0] - 2026-12-09
 
 ### Added

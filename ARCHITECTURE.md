@@ -27,10 +27,10 @@ reads from the URL its store resolves. Both run their tests on the Mac host with
 | `Packages/CarrelKit/Sources/NotebookData` | `LibraryStore` (catalog and folders), `NotebookStore` (one notebook and every edit of it), `InkAutosaver`, `SnapshotStore`, `LibraryBackup`, `InkEnvelope`, `ImageAssetEncoder`, `VersionedFile`, `SchemaMigration`, `LibraryLayout` |
 | `Carrel/App` | `CarrelApp`, `AppDependencies` (the composition root) |
 | `Carrel/Features/Library` | `LibraryModel`, library screens, new notebook sheet |
-| `Carrel/Features/Editor` | `EditorSession`, `DrawingCache`, the writing surfaces `NotebookCanvasViewController` and `PageTurningViewController`, `SinglePageViewController`, `PageStackView`, `PageStackLayout`, `LiveCanvases`, `PageTurnPolicy`, `PencilInteractionHandler`, `ToolPaletteModel`, palettes, page overview |
+| `Carrel/Features/Editor` | `EditorSession`, `DrawingCache`, the writing surfaces `NotebookCanvasViewController` and `PageTurningViewController`, `SinglePageViewController`, `PageStackView`, `PageStackLayout`, `LiveCanvases`, `PageTurnPolicy`, `PencilInteractionHandler`, `ImageEditor`, `PageImagesView`, `DecodedImages`, `InsertMenu`, `ToolPaletteModel`, palettes, page overview |
 | `Carrel/Features/Settings` | `BackupModel`, `NewNotebookPreferences`, settings screen |
 | `Carrel/Features/Shared` | `UserFacingError`, the error alert, presentation bindings, the share sheet, `PaperChooser` |
-| `Carrel/Services` | `InkCodec`, `InkRenderer`, `PaperRenderer`, `PDFExporter`, `BackgroundTask` |
+| `Carrel/Services` | `InkCodec`, `InkRenderer`, `PaperRenderer`, `PageImageRenderer`, `ImageDecoder`, `PDFExporter`, `BackgroundTask` |
 | `Carrel/DesignSystem` | Reading Room `Palette` and `Theme` with Walnut as the dark theme, the grouped surface of sheets, `InkPalette`, `CoverAppearance`, paper previews, swatches, names, and the appearance and edge each tone gives a page |
 | `Carrel/Resources/Brand` | `AppIcon.icon` (Icon Composer); brand art outside MIT, see [LICENSE-ASSETS.md](LICENSE-ASSETS.md) |
 
@@ -111,6 +111,12 @@ editor shows the matching surface. `NotebookCanvasViewController` stacks every p
 which is released on a memory warning. The drawings of pages opened in this session stay in `DrawingCache` until the
 editor closes. A canvas belongs to one page for its whole life, so undo history can never be applied to the wrong
 page. Drawings never pass through SwiftUI state.
+
+Images lie in a `PageImagesView` of each page, under the ink, decoded at the size they are shown by `DecodedImages`
+and kept only for pages near the visible area. `ImageEditor` hit-tests them, since PencilKit's lasso selects strokes
+only: it selects, moves, scales and turns them with direct touches, and the scroll view and the page curl give way to
+a gesture that starts on the selected image. Image edits are undone through the session rather than a canvas, so
+they outlive the canvas of their page ([ADR 0011](docs/adr/0011-edit-images-on-the-page.md)).
 
 ## Concurrency
 
