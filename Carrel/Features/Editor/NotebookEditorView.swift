@@ -178,6 +178,8 @@ private struct EditorTopBar: View {
                 }
                 .labelStyle(.iconOnly)
                 .buttonStyle(.glass)
+                // Round buttons of one size, whatever the proportions of their symbols.
+                .buttonBorderShape(.circle)
             }
         }
         .padding(.horizontal, Theme.Spacing.l)
@@ -211,7 +213,15 @@ private struct EditorTopBar: View {
             Divider()
             Button("Export PDF", systemImage: "square.and.arrow.up", action: onExport)
         } label: {
-            Label("More", systemImage: "ellipsis")
+            Label {
+                Text("More")
+            } icon: {
+                // The ellipsis is wide and low, and its glass would be a flat pill beside the round buttons. A hidden
+                // symbol of their size gives it the same box, which grows with the text size as theirs do.
+                Image(systemName: "square.grid.2x2")
+                    .hidden()
+                    .overlay { Image(systemName: "ellipsis") }
+            }
         }
     }
 

@@ -15,6 +15,10 @@ All notable changes to this project are documented here. The format follows
   press Delete. Every change to an image can be undone.
 - Images lie under the ink whether the notebook scrolls or turns pages, and in the page overview and exported PDFs.
 
+### Fixed
+
+- The More button in the editor's top bar is round and the same size as the buttons beside it, not a flat pill.
+
 ## [0.1.0] - 2026-12-09
 
 ### Added
